@@ -2,10 +2,10 @@
  * Regression test for a bug caught by an independent implementation review
  * (not by the rest of the test suite, since it only manifests in a real
  * simulate/plot request, not in unit-level model-builder assertions):
- * `makeJsBackend`/`makeWasmBackend` kept sending `pars`/`parNames` built
+ * `makeWasmBackend` (and the since-removed JS backend) kept sending `pars`/`parNames` built
  * from `model.resolveParameters()`/`model.getParameterNames()` (the
  * `parameters`-only subset) after `ModelBuilderBase.lower()` — which
- * `buildJs()`/`buildWat()` (called in the same `buildRequest`) compile
+ * `buildWat()` (called in the same `buildRequest`) compiles
  * against — switched to `getAllAddressableNames()` (`parameters` then
  * `nnWeights`). For any model with an NN block, that positional-array
  * mismatch left every weight/bias binding to `undefined`, corrupting the
@@ -21,7 +21,7 @@ import {
 } from "@computational-biology-aachen/mxlweb-core";
 import { Mul, Name } from "@computational-biology-aachen/mxlweb-core/mathml";
 import { describe, expect, it } from "vitest";
-import { jsRK45, wasmRadau5 } from "../src/lib/stores/backends";
+import { allBackends, wasmRadau5 } from "../src/lib/stores/backends";
 
 function makeModelWithNNBlock(): OdeModelBuilder {
   return new OdeModelBuilder()
@@ -44,12 +44,9 @@ function makeModelWithNNBlock(): OdeModelBuilder {
 }
 
 describe("backend buildRequest: pars/parNames stay aligned with an NN block present", () => {
-  it.each([
-    ["wasmRadau5", wasmRadau5],
-    ["jsRK45", jsRK45],
-  ])("%s: pars.length matches parNames.length", (_label, backend) => {
+  it("wasmRadau5: pars.length matches parNames.length", () => {
     const model = makeModelWithNNBlock();
-    const req = backend.buildRequest(model, {});
+    const req = wasmRadau5.buildRequest(model, {});
 
     expect(req.parNames).toBeDefined();
     expect(req.pars).toHaveLength(req.parNames!.length);
@@ -61,9 +58,24 @@ describe("backend buildRequest: pars/parNames stay aligned with an NN block pres
       expect(req.parNames).toContain(name);
     }
     // Matches model.getAllAddressableNames()/resolveAllAddressableValues()
-    // exactly — the array buildJs()/buildWat() actually compiled against.
+    // exactly — the array buildWat() actually compiled against.
     expect(req.parNames).toEqual(model.getAllAddressableNames());
     expect(req.pars).toEqual(model.resolveAllAddressableValues());
+  });
+});
+
+// mxlweb-core runs only on the C solvers (wasm): the JS and Pyodide backends
+// are gone, so the solver selector must not offer them.
+describe("allBackends", () => {
+  it("holds only wasm backends", () => {
+    expect(allBackends.map((b) => b.id)).toEqual([
+      "wasm-radau5",
+      "wasm-dop853",
+      "wasm-dopri5",
+      "wasm-lsoda",
+      "wasm-cvode_bdf",
+      "wasm-cvode_adams",
+    ]);
   });
 });
 

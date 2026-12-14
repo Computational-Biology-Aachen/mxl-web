@@ -119,7 +119,6 @@ export default defineConfig({
   },
   optimizeDeps: {
     exclude: [
-      "pyodide",
       "@computational-biology-aachen/design",
       "@computational-biology-aachen/mxlweb-core",
     ],
