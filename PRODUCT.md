@@ -12,11 +12,11 @@ Researchers and students exploring published plant-biology/photosynthesis ODE mo
 
 ## Product Purpose
 
-Browser-side ODE model explorer: zero-install, no server required, all computation runs client-side (pure JS, Pyodide/WASM Python, or a custom Emscripten WASM build). A visitor picks a published kinetic model, inspects/runs/tweaks it, or builds a new one, entirely in the browser.
+Browser-side ODE model explorer: zero-install, no server required, all computation runs client-side on C ODE solvers compiled to WASM (Emscripten). A visitor picks a published kinetic model, inspects/runs/tweaks it, or builds a new one, entirely in the browser.
 
 ## Positioning
 
-Zero-install, in-browser ODE solving — no server, no local Python/R install. The site runs full mechanistic (and NDE/UDE surrogate) ODE simulation entirely client-side via three interchangeable compute backends (pure JS, Pyodide, custom WASM), a claim a typical server-backed modeling tool or notebook environment can't truthfully make.
+Zero-install, in-browser ODE solving — no server, no local Python/R install. The site runs full mechanistic (and NDE/UDE surrogate) ODE simulation entirely client-side on the C solvers compiled to WASM (the same solver code as MxlPy), a claim a typical server-backed modeling tool or notebook environment can't truthfully make.
 
 ## Operating Context
 
@@ -24,11 +24,11 @@ Zero-install, in-browser ODE solving — no server, no local Python/R install. T
 - Each published model is its own route (`model.ts` + `+page.svelte`) generated via `misc/mxl-codegen/codegen_mxlweb.ipynb` in the meta-repo — not hand-authored per model.
 - `showcase/nde` and `showcase/ude` demonstrate neural/universal differential equation surrogate fitting alongside the mechanistic models.
 - `src/routes/dev/*` (editors, chart/eq/stoich tooling, a Svelte cheatsheet) are internal development/testing routes, not part of the public product surface.
-- Depends on `@computational-biology-aachen/mxlweb-core` (shared model IR, MathML→WAT pipeline, the three compute backends) and `@computational-biology-aachen/design` (shared CPBL design system) as git dependencies; this site also drives `mxlweb-core`'s development per its own README.
+- Depends on `@computational-biology-aachen/mxlweb-core` (shared model IR, MathML→WAT pipeline, the WASM solver backend) and `@computational-biology-aachen/design` (shared CPBL design system) as git dependencies; this site also drives `mxlweb-core`'s development per its own README.
 
 ## Capabilities and Constraints
 
-- Three interchangeable compute backends in web workers: pure JS, Pyodide (Python/WASM), custom WASM (Emscripten, vendoring Hairer's Radau5/DOP853/DOPRI5). Explicit and implicit integrators (Euler, RK2, RK45, BOSH3, Tsit5, backward Euler, Kvaerno45).
+- One compute backend in web workers: the C solvers of mxl-solvers compiled to WASM (Hairer's RADAU5/DOP853/DOPRI5, LSODA, SUNDIALS CVODE BDF/Adams). No JS or Pyodide backends (mxlweb-core ADR 0010).
 - SvelteKit 5 (runes) + adapter-static; no server-side compute path — a hard architectural constraint (per meta-repo CLAUDE.md: "shipping Python to the browser as the primary path isn't the design").
 - **Visual system is inherited, not owned here.** mxl-web consumes `@computational-biology-aachen/design` (git dependency, `pkg-js/design` in the meta-repo) for `tokens.css` and shared Svelte components (Navbar, NavItem, Button, Section, Row, Footer, Card, LineChart/SimChart, etc.). That package's own `PRODUCT.md`/`DESIGN.md` (`pkg-js/design/PRODUCT.md`, `pkg-js/design/DESIGN.md`) is the authority for palette, typography, spacing, shadows, motion, and shared-component look/behavior. When mxl-web later gets its own DESIGN.md, it should document only what's specific to this site (model-explorer layout, editors, chart composition) and defer to the design package for anything already tokenized or componentized there, rather than re-deriving it.
 - Breaking API changes in `@computational-biology-aachen/design` or `mxlweb-core` propagate to this site via `sync.sh`'s lockfile re-pin — component/engine changes land here on the next sync, not opt-in per site.

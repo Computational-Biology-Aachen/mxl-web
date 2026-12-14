@@ -4,9 +4,9 @@
 
 Browser-side ODE model explorer. All compute is client-side — no server required. SvelteKit 5, adapter-static. Deployed at `/mxl-web`.
 
-Three compute backends run in web workers: pure JS integrators, Pyodide (Python/WASM), and a custom WASM build from C via Emscripten. Integrators include explicit (Euler, RK2, RK45, BOSH3, Tsit5) and implicit (backward Euler, Kvaerno45) solvers.
+Simulations run in WASM web workers on the C solvers of mxl-solvers, compiled via Emscripten: RADAU5 (default), DOP853, DOPRI5, LSODA, and SUNDIALS CVODE BDF/Adams.
 
-The model builders, IR, MathML → WAT pipeline, and the three backends live in the shared [`@computational-biology-aachen/mxlweb-core`](https://github.com/Computational-Biology-Aachen/mxlweb-core) package, which this site also drives the development of.
+The model builders, IR, MathML → WAT pipeline, and the WASM solvers live in the shared [`@computational-biology-aachen/mxlweb-core`](https://github.com/Computational-Biology-Aachen/mxlweb-core) package, which this site also drives the development of.
 
 ## Dev
 

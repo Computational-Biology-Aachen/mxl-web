@@ -15,7 +15,7 @@ defines `Model` and `Analyses` configs. The runtime layering is:
 Route page (defines Model + Analyses config)
   → AnalysesDashboard (simulation controls, result tabs, parameter sweeps)
     → ModelEditor (variables/parameters/reactions/derived, inline editing)
-      → WorkerManager (dispatches to jsWorker / pyWorker / wasmWorker)
+      → WorkerManager (dispatches to wasmWorker)
         → mxlweb-core backends → Chart.js visualization
 ```
 
@@ -25,6 +25,8 @@ Keep a strict one-way layering: route pages own configuration only; `AnalysesDas
 owns simulation/analysis UI state; `ModelEditor` owns live model-editing UI state;
 `WorkerManager` is the sole dispatch point to compute backends, hiding which backend
 (JS/Pyodide/WASM) actually runs a given simulation from everything above it.
+_Amended (2026-12-14):_ mxlweb-core now runs only the C solvers in wasm (its ADR 0010), so the JS and
+Pyodide workers are gone; `WorkerManager` still hides which wasm method runs.
 
 ## 3. Rationale
 

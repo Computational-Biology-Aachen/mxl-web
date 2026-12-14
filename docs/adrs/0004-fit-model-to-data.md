@@ -238,6 +238,8 @@ general rejection of the mechanism.
 - A fit only runs against the WASM backend (Radau5/DOP853/DOPRI5) — the JS and Pyodide
   integrators are not fit targets, since the whole design rests on the in-WASM
   function-pointer call pattern specific to that backend.
+  _Amended (2026-12-14):_ the JS and Pyodide backends were removed (mxlweb-core ADR 0010); every
+  simulation now runs on the wasm C solvers.
 - Log-space-by-default parameter fitting means a parameter whose true optimum is exactly
   zero can never be reached exactly (asymptotic only) — acceptable for rate constants in
   practice, but worth surfacing in the UI copy near the per-parameter linear-space
