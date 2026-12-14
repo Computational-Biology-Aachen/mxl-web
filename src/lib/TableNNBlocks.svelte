@@ -225,7 +225,8 @@
     const existing = parameters.find(
       (p) => p.id === scaleParamName(nnBlocks[idx].id),
     );
-    return existing?.value ?? nnBlocks[idx].scale;
+    // absent (only with hiddenStates) means no scaling
+    return existing?.value ?? nnBlocks[idx].scale ?? 1;
   }
   function setScale(idx: number, value: number) {
     const paramIdx = parameters.findIndex(
