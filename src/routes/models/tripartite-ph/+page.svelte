@@ -73,9 +73,9 @@
       />
     </Row>
     <p>
-      This model is an unpublished extension of the <a href="../tripartite"
-        >tripartite Public/Cheater/Private community model</a
-      >. Instead of constant growth rates, each strategy's growth now follows
+      This model is an unpublished extension of the <a href="../tripartite">
+        tripartite Public/Cheater/Private community model
+      </a>. Instead of constant growth rates, each strategy's growth now follows
       Monod kinetics on an explicit resource: the public metabolizer and private
       metabolizer grow on sucrose (S), while the cheater grows on extracellular
       glucose (G) that the public metabolizer releases as a byproduct of sucrose
@@ -83,13 +83,13 @@
     </p>
     <p>
       Every growth rate is additionally scaled by a per-species Gaussian
-      response to environmental pH, <code
-        >f<sub>i,H</sub>(H) = exp(-(H - H<sub>opt,i</sub>)&sup2; / (2&sigma;<sub
-          >H,i</sub
-        >&sup2;))</code
-      >, so each strategy has its own pH optimum and tolerance width. Dragging
-      the <b>pH</b> slider away from a strategy's optimum suppresses its growth relative
-      to the other two, shifting which strategy dominates the community.
+      response to environmental pH, <code>
+        f<sub>i,H</sub>(H) = exp(-(H - H<sub>opt,i</sub>)&sup2; / (2&sigma;<sub>
+          H,i
+        </sub>&sup2;))
+      </code>, so each strategy has its own pH optimum and tolerance width.
+      Dragging the <b>pH</b> slider away from a strategy's optimum suppresses its
+      growth relative to the other two, shifting which strategy dominates the community.
     </p>
   </AnalysesDashboard>
 </Main>

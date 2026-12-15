@@ -62,9 +62,9 @@
     <p>
       A neural differential equation (NDE) here replaces each reaction's rate
       law with a neural network, rather than correcting a differential equation
-      directly (that's what the <a href={resolve("showcase/ude")}
-        >UDE showcase</a
-      >'s block does). This page keeps the same three reactions and predation
+      directly (that's what the <a href={resolve("showcase/ude")}>
+        UDE showcase
+      </a>'s block does). This page keeps the same three reactions and predation
       stoichiometry (β, δ) as the UDE showcase's mechanistic
       <a href={resolve("models/lotka-volterra")}>Lotka-Volterra model</a>, but
       every reaction's rate law is fixed at 0 — the "NN Blocks" tab under "Edit

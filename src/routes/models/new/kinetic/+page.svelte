@@ -74,9 +74,9 @@
     equationsOpen={true}
   >
     <h1>Build your own kinetic model</h1>
-    <Text
-      >Define your system as reactions with rate laws and stoichiometries.</Text
-    >
+    <Text>
+      Define your system as reactions with rate laws and stoichiometries.
+    </Text>
     <Text>
       Open
       <strong>Edit model</strong> to add variables, parameters, assignments, and reactions,

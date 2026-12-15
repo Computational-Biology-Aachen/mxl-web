@@ -44,8 +44,10 @@
     <p>
       The simplest kind of fit: a measured time series, compared point by point
       against one simulation with constant parameters. This page uses the <a
-        href={resolve("/models/sir")}>SIR epidemic model</a
+        href={resolve("/models/sir")}
       >
+        SIR epidemic model
+      </a>
       and an outbreak observed every four days — the infected (<code>i</code>)
       and recovered (<code>r</code>) fractions, with a few percent of noise.
     </p>

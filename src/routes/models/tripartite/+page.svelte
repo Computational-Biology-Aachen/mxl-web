@@ -76,9 +76,9 @@
     <p>
       This model explores how cooperation, exploitation and privatization
       coexist in a microbial community built around a single shared carbon
-      source, sucrose. Three metabolic strategies compete for it: the <b
-        >public metabolizer</b
-      >
+      source, sucrose. Three metabolic strategies compete for it: the <b>
+        public metabolizer
+      </b>
       secretes invertase, hydrolysing sucrose into glucose that becomes freely available
       to the whole community; the <b>cheater</b> takes up that glucose without
       paying the metabolic cost of producing the enzyme; and the

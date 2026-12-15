@@ -84,9 +84,9 @@
       receptors. Because siderophore synthesis is metabolically costly, whether
       a given siderophore acts as a shared public good, a privatized resource or
       a competitive weapon depends on who else in the community can access it.
-      This model, developed within the SFB MibiNet community, focuses on <i
-        >enterobactin</i
-      >, the catecholate siderophore with the highest known iron affinity,
+      This model, developed within the SFB MibiNet community, focuses on <i>
+        enterobactin
+      </i>, the catecholate siderophore with the highest known iron affinity,
       secreted by <i>E. coli</i> under iron limitation.
     </p>
     <p>

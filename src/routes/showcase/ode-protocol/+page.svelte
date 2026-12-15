@@ -70,9 +70,9 @@
       fluorescence measurement switches the actinic light between intensities
       and fires a saturating pulse every few seconds; a fit has to replay that
       same protocol, segment by segment, to compare the model against the trace.
-      This page uses the <a href={resolve("/models/matuszynska2016")}
-        >Matuszyńska 2016 NPQ model</a
-      > and a fluorescence trace measured under low, high, then low light.
+      This page uses the <a href={resolve("/models/matuszynska2016")}>
+        Matuszyńska 2016 NPQ model
+      </a> and a fluorescence trace measured under low, high, then low light.
     </p>
     <p>
       Open "Fit": the trace is loaded, and the protocol editor below the data

@@ -64,9 +64,9 @@
       A universal differential equation (UDE) augments an otherwise mechanistic
       model with a small neural-network correction term, trained alongside — or
       instead of — the model's own kinetic parameters. This page takes the
-      ordinary <a href={resolve("models/lotka-volterra")}
-        >Lotka-Volterra predator-prey model</a
-      > and attaches the default correction block (one hidden layer, softplus activation,
+      ordinary <a href={resolve("models/lotka-volterra")}>
+        Lotka-Volterra predator-prey model
+      </a> and attaches the default correction block (one hidden layer, softplus activation,
       relative-multiply mechanism — see the "NN Blocks" tab under "Edit model") to
       both state variables, left untrained.
     </p>
