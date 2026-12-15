@@ -47,6 +47,8 @@
   import OutcomeHeatmapEditor from "./OutcomeHeatmapEditor.svelte";
   import PamScanEditor from "./PamScanEditor.svelte";
   import ParameterScanEditor from "./ParameterScanEditor.svelte";
+  import Sensitivity from "./Sensitivity.svelte";
+  import SensitivityEditor from "./SensitivityEditor.svelte";
   import AnalysisEditor from "./TimeCourseEditor.svelte";
 
   let {
@@ -365,6 +367,31 @@
       },
     ];
   }
+
+  /** At the end of the page's first time course, if it has one. */
+  function addSensitivity(box: Box) {
+    const timeCourse = analyses
+      .map((a) => a.entry)
+      .find((e) => e.kind === "simulation");
+    analyses = [
+      ...analyses,
+      {
+        entry: {
+          kind: "sensitivity",
+          id: box.id,
+          method: "radau5",
+          timeoutInSeconds: 60,
+          output: model.getNames()[0] ?? "",
+          time: timeCourse?.tEnd ?? 10,
+        },
+        view: {
+          title: "Sensitivities",
+          idx: analyses.length,
+          span: box.span,
+        },
+      },
+    ];
+  }
 </script>
 
 <Div>
@@ -567,6 +594,13 @@
             entry={entry}
             runner={runner}
           />
+        {:else if entry.kind === "sensitivity"}
+          <Sensitivity
+            model={model}
+            modelVersion={modelVersion}
+            entry={entry}
+            runner={runner}
+          />
         {/if}
       {/if}
     {/snippet}
@@ -624,6 +658,21 @@
   >
     <Icon>pulse_alert</Icon>
     PAM Fluorescence
+  </button>
+  <button
+    class="picker-option"
+    onclick={async () => {
+      if (!pendingBox) return;
+      addSensitivity(pendingBox);
+      const id = pendingBox.id;
+      pendingBox = null;
+      pickerEl?.hidePopover();
+      await tick();
+      analysisEditorEls[id]?.showPopover();
+    }}
+  >
+    <Icon>bar_chart</Icon>
+    Sensitivities
   </button>
 </Popover>
 <Popover
@@ -704,6 +753,13 @@
       />
     {:else if entry.kind === "outcomeHeatmap"}
       <OutcomeHeatmapEditor
+        parent={{ entry, view: analysis.view }}
+        model={model}
+        onSave={replaceAnalysis}
+        popovertarget={`analysis-editor-${id}`}
+      />
+    {:else if entry.kind === "sensitivity"}
+      <SensitivityEditor
         parent={{ entry, view: analysis.view }}
         model={model}
         onSave={replaceAnalysis}

@@ -1,8 +1,12 @@
-import type { AnalysisPool } from "@computational-biology-aachen/mxlweb-core/analysis";
+import type {
+  AdjointRun,
+  AnalysisPool,
+} from "@computational-biology-aachen/mxlweb-core/analysis";
 import type {
   TreeRequest,
   TreeResult,
 } from "@computational-biology-aachen/mxlweb-core/backends/wasm/opTree";
+import type { TreeAdjointRequest } from "@computational-biology-aachen/mxlweb-core/backends/wasm/treeAdjoint";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   batchedJob,
@@ -41,6 +45,14 @@ function fakePools() {
             calls.push({
               tag: (req as unknown as { opName: string }).opName,
               resolve: (v) => resolve(v as unknown as TreeResult),
+              reject,
+            });
+          }),
+        runAdjoint: (req: TreeRequest) =>
+          new Promise<AdjointRun>((resolve, reject) => {
+            calls.push({
+              tag: (req as unknown as { opName: string }).opName,
+              resolve: (v) => resolve(v as unknown as AdjointRun),
               reject,
             });
           }),
@@ -118,6 +130,29 @@ describe("analysisRunner", () => {
     await tick();
     expect(rec.results).toEqual(["r3"]);
     expect(calls).toHaveLength(2);
+  });
+
+  it("adjoint calls are timed and superseded as the others", async () => {
+    const { pools, createPool } = fakePools();
+    const runner = createAnalysisRunner(createPool);
+    const adjoint = (tag: string): Job<string> => ({
+      run: ({ pool }) =>
+        pool.runAdjoint({ opName: tag } as unknown as TreeAdjointRequest, {
+          observables: [],
+          scenarioOf: [],
+          cotangents: {},
+        }) as unknown as Promise<string>,
+    });
+    const rec = recorder();
+    runner.run(0, adjoint("1"), rec.handlers(1));
+    runner.run(0, adjoint("2"), rec.handlers(1));
+    pools[0].calls[0].resolve("r1");
+    await tick();
+    expect(rec.results).toEqual([]);
+    expect(pools[0].calls.map((c) => c.tag)).toEqual(["1", "2"]);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(rec.errors).toEqual([TIMEOUT_ERROR]);
+    expect(pools[0].terminated).toBe(true);
   });
 
   it("a timeout errors the run, recycles the pool and resubmits the others once", async () => {

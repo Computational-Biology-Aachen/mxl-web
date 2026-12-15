@@ -223,6 +223,7 @@ export function createAnalysisRunner(
       const gated: AnalysisPool = {
         concurrency,
         runTree: (req) => call(attempt, (p) => p.runTree(req)),
+        runAdjoint: (req, cot) => call(attempt, (p) => p.runAdjoint(req, cot)),
         terminate() {
           throw new Error("A job can't terminate the page's pool");
         },

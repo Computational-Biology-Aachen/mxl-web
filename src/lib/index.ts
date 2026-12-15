@@ -15,3 +15,4 @@ export type {
 } from "@computational-biology-aachen/mxlweb-core/fit";
 
 export * from "./analyses";
+export * from "./sensitivity";

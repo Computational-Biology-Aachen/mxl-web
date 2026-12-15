@@ -42,6 +42,7 @@ export function createPagePoolOf(
   return {
     concurrency: size,
     runTree: (req) => call((worker) => worker.runTree(req)),
+    runAdjoint: (req, cot) => call((worker) => worker.runAdjoint(req, cot)),
     terminate() {
       terminated = true;
       for (const { worker } of slots) worker?.terminate();

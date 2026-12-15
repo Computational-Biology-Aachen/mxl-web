@@ -39,6 +39,14 @@ export const METHODS: { id: Method; label: string }[] = [
   { id: "cvode_adams", label: "CVODE Adams" },
 ];
 
+/** The methods with a discrete adjoint (mxlweb-core's `treeAdjoint.ts`). */
+export type AdjointMethod = Exclude<Method, "dop853" | "dopri5">;
+
+export const ADJOINT_METHODS = METHODS.filter(
+  (m): m is { id: AdjointMethod; label: string } =>
+    m.id !== "dop853" && m.id !== "dopri5",
+);
+
 type EntryBase = {
   id: number;
   method: Method;
@@ -96,8 +104,25 @@ export type OutcomeHeatmapEntry = EntryBase & {
   tEnd: number;
 };
 
+/**
+ * Scaled sensitivities ∂ln y/∂ln p of one output at one time, for every
+ * parameter and initial value (`sensitivity.ts`).
+ */
+export type SensitivityEntry = EntryBase & {
+  kind: "sensitivity";
+  method: AdjointMethod;
+  /** A variable or derived value. */
+  output: string;
+  /** The time y is read at; the simulation ends there. */
+  time: number;
+};
+
 export type AnalysisEntry =
-  SimulationEntry | ParameterScanEntry | PamEntry | OutcomeHeatmapEntry;
+  | SimulationEntry
+  | ParameterScanEntry
+  | PamEntry
+  | OutcomeHeatmapEntry
+  | SensitivityEntry;
 
 export type LineDisplay = "current" | "last" | "first";
 
