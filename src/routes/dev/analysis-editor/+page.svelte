@@ -1,25 +1,26 @@
 <script lang="ts">
+  import type { Analysis, SimulationEntry } from "#lib";
   import { KineticModelBuilder } from "@computational-biology-aachen/mxlweb-core";
   import AnalysisEditor from "#lib/TimeCourseEditor.svelte";
-  import { backends } from "#lib/stores/backends.js";
 
   const model = new KineticModelBuilder();
 
-  let analysis = {
-    type: "simulation" as const,
-    id: 0,
-    idx: 0,
-    title: "",
-    span: 1,
-    tEnd: 1.0,
-    xMin: undefined,
-    xMax: undefined,
-    yMin: undefined,
-    yMax: 20.0,
-    timeoutInSeconds: 10,
-    backend: backends.wasmRadau5,
-    nTimePoints: 100,
-    lineDisplay: "current" as const,
+  const analysis: Analysis<SimulationEntry> = {
+    entry: {
+      kind: "simulation",
+      id: 0,
+      method: "radau5",
+      timeoutInSeconds: 10,
+      tEnd: 1.0,
+      nTimePoints: 100,
+    },
+    view: {
+      title: "",
+      idx: 0,
+      span: 1,
+      yMax: 20.0,
+      lineDisplay: "current",
+    },
   };
 </script>
 

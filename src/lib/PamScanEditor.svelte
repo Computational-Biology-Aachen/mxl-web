@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { allBackends, type Backend, type PamAnalysis } from "#lib";
+  import { METHODS, type Analysis, type PamEntry } from "#lib";
   import {
     Button,
     Icon,
@@ -25,9 +25,9 @@
     onSave,
     popovertarget,
   }: {
-    parent: PamAnalysis;
+    parent: Analysis<PamEntry>;
     model: ModelBuilderBase;
-    onSave: (options: PamAnalysis) => void;
+    onSave: (analysis: Analysis<PamEntry>) => void;
     popovertarget: string;
   } = $props();
 
@@ -35,7 +35,7 @@
   const uid = $props.id();
 
   function initGroups(): PamGroup[] {
-    const raw = untrack(() => $state.snapshot(parent.pamProtocol));
+    const raw = untrack(() => $state.snapshot(parent.entry.pamProtocol));
     if (raw.length > 0 && "backgroundPFD" in (raw[0] as object)) {
       return migratePamPhases(
         raw as unknown as Parameters<typeof migratePamPhases>[0],
@@ -44,32 +44,30 @@
     return raw as PamGroup[];
   }
 
-  let title = $state(untrack(() => parent.title));
-  let timeoutInSeconds = $state(untrack(() => parent.timeoutInSeconds));
-  let backend = $state<Backend>(untrack(() => parent.backend));
-  let ppfdKey = $state(untrack(() => parent.ppfdKey));
-  let fluoKey = $state(untrack(() => parent.fluoKey ?? ""));
+  let title = $state(untrack(() => parent.view.title));
+  let timeoutInSeconds = $state(untrack(() => parent.entry.timeoutInSeconds));
+  let method = $state(untrack(() => parent.entry.method));
+  let ppfdKey = $state(untrack(() => parent.entry.ppfdKey));
+  let fluoKey = $state(untrack(() => parent.entry.fluoKey ?? ""));
   let groups = $state<PamGroup[]>(initGroups());
-  let showDerived = $state(untrack(() => parent.showDerived ?? false));
-  let nTimePoints = $state(untrack(() => parent.nTimePoints ?? 100));
-  let lineDisplay = $state(untrack(() => parent.lineDisplay));
+  let showDerived = $state(untrack(() => parent.view.showDerived ?? false));
+  let nTimePoints = $state(untrack(() => parent.entry.nTimePoints));
+  let lineDisplay = $state(untrack(() => parent.view.lineDisplay ?? "current"));
   let selectedPreset = $state("");
   let varQuery = $state("");
 
   let allAvailableKeys = $derived([
     ...model.variables.keys(),
-    ...(showDerived
-      ? [...model.sortDependencies(), ...model.sortReadoutDependencies()]
-      : []),
+    ...(showDerived ? model.derivedNames() : []),
     "NPQ",
   ]);
 
   let selectedKeys = $state<string[] | undefined>(
-    untrack(() => parent.selectedKeys),
+    untrack(() => parent.view.selectedKeys),
   );
 
   let normalizedKeys = $state<string[]>(
-    untrack(() => parent.normalizedKeys ?? []),
+    untrack(() => parent.view.normalizedKeys ?? []),
   );
 
   function keyLabel(key: string): string {
@@ -147,22 +145,30 @@
   <Button
     onclick={() =>
       onSave({
-        ...parent,
-        title,
-        timeoutInSeconds,
-        backend,
-        ppfdKey,
-        fluoKey: fluoKey || undefined,
-        pamProtocol: groups,
-        showDerived,
-        selectedKeys,
-        normalizedKeys: normalizedKeys.length > 0 ? normalizedKeys : undefined,
-        nTimePoints,
-        lineDisplay,
+        entry: {
+          ...parent.entry,
+          timeoutInSeconds,
+          method,
+          ppfdKey,
+          fluoKey: fluoKey || undefined,
+          pamProtocol: $state.snapshot(groups),
+          nTimePoints,
+        },
+        view: {
+          ...parent.view,
+          title,
+          showDerived,
+          selectedKeys,
+          normalizedKeys:
+            normalizedKeys.length > 0 ? normalizedKeys : undefined,
+          lineDisplay,
+        },
       })}
     popovertarget={popovertarget}
-    popovertargetaction="hide">Save</Button
+    popovertargetaction="hide"
   >
+    Save
+  </Button>
 </Row>
 
 <InputText
@@ -192,12 +198,12 @@
 />
 
 <InputChoice
-  id="tc-backend"
-  label="Backend"
-  bind:value={backend}
+  id="{uid}-method"
+  label="Method"
+  bind:value={method}
 >
-  {#each allBackends as b (b.id)}
-    <option value={b}>{b.label}</option>
+  {#each METHODS as m (m.id)}
+    <option value={m.id}>{m.label}</option>
   {/each}
 </InputChoice>
 
@@ -216,8 +222,10 @@
 <div class="preset-row">
   <label
     class="preset-label"
-    for="pam-preset">Load preset:</label
+    for="pam-preset"
   >
+    Load preset:
+  </label>
   <select
     id="pam-preset"
     class="preset-select"
@@ -254,8 +262,10 @@
       >
         <Icon
           fontSize="sm"
-          color="inherit">close</Icon
+          color="inherit"
         >
+          close
+        </Icon>
       </button>
     </div>
 
@@ -291,8 +301,10 @@
         >
           <Icon
             fontSize="sm"
-            color="inherit">close</Icon
+            color="inherit"
           >
+            close
+          </Icon>
         </button>
       {/each}
     </div>
@@ -303,8 +315,10 @@
     >
       <Icon
         fontSize="sm"
-        color="inherit">add</Icon
+        color="inherit"
       >
+        add
+      </Icon>
       Add step
     </button>
   </div>
@@ -316,8 +330,10 @@
 >
   <Icon
     fontSize="sm"
-    color="inherit">add</Icon
+    color="inherit"
   >
+    add
+  </Icon>
   Add group
 </button>
 

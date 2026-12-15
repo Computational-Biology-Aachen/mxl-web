@@ -1,6 +1,10 @@
 import { browser } from "$app/env";
 import { resolve } from "$app/paths";
 import {
+  createAnalysisPool,
+  type AnalysisPool,
+} from "@computational-biology-aachen/mxlweb-core/analysis";
+import {
   setWorkerBasePath,
   WorkerPool,
   type SimulationBackend,
@@ -38,6 +42,15 @@ const getWasmPool = once(() => new WorkerPool(wasmWorkerUrl, 1));
  */
 export function createWasmPool(size: number): WorkerPool {
   return new WorkerPool(wasmWorkerUrl, size);
+}
+
+/**
+ * A page's analysis pool (see `analysisRunner.ts`): the dashboards' runs on
+ * the C op-tree executor, at most four workers.
+ */
+export function createPagePool(): AnalysisPool {
+  const size = Math.min(navigator.hardwareConcurrency || 2, 4);
+  return createAnalysisPool(createWasmPool(size));
 }
 
 export type Backend = SimulationBackend;

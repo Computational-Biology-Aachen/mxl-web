@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import { backends, type Analyses } from "#lib";
+  import type { Analyses } from "#lib";
   import AnalysesDashboard from "#lib/AnalysesDashboard.svelte";
   import { SectionMain as Main } from "@computational-biology-aachen/design";
   import { initModel } from "../../models/sir/model";
@@ -8,22 +8,22 @@
 
   let analyses: Analyses = $state([
     {
-      type: "simulation" as const,
-      id: 0,
-      idx: 0,
-      title: "Simulation",
-      col: 1,
-      span: 6,
-      tEnd: 100,
-      xMin: undefined,
-      xMax: undefined,
-      yMin: undefined,
-      yMax: undefined,
-      timeoutInSeconds: 20,
-      backend: backends.wasmRadau5,
-      showDerived: false,
-      nTimePoints: 200,
-      lineDisplay: "last",
+      entry: {
+        kind: "simulation",
+        id: 0,
+        method: "radau5",
+        timeoutInSeconds: 20,
+        tEnd: 100,
+        nTimePoints: 200,
+      },
+      view: {
+        title: "Simulation",
+        idx: 0,
+        col: 1,
+        span: 6,
+        showDerived: false,
+        lineDisplay: "last",
+      },
     },
   ]);
 </script>

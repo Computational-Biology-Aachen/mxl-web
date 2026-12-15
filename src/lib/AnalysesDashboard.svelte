@@ -2,12 +2,12 @@
   import { resolve } from "$app/paths";
   import {
     backends,
+    createPagePool,
     createWasmPool,
     type Analyses,
-    type PamAnalysis,
-    type ParameterScanAnalysis,
-    type SimulationAnalysis,
+    type Analysis,
   } from "#lib";
+  import { createAnalysisRunner } from "./analysisRunner";
   import {
     Fit,
     type FitPreset,
@@ -41,7 +41,7 @@
     sbmlToModel,
   } from "@computational-biology-aachen/mxlweb-core/sbml";
   import type { Snippet } from "svelte";
-  import { tick } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import ModelEditor from "./ModelEditor.svelte";
   import OdeModelEditor from "./OdeModelEditor.svelte";
   import OutcomeHeatmapEditor from "./OutcomeHeatmapEditor.svelte";
@@ -77,49 +77,51 @@
   // measured trace of the same experiment can be fit without re-entering
   // its light protocol.
   let pamProtocolPresets = $derived(
-    analyses
-      .filter((a) => a.type === "pam")
-      .map((a) => ({
-        label: `${a.title} (this model)`,
-        groups: a.pamProtocol,
-        ppfdKey: a.ppfdKey,
-      })),
+    analyses.flatMap(({ entry, view }) =>
+      entry.kind === "pam"
+        ? [
+            {
+              label: `${view.title} (this model)`,
+              groups: entry.pamProtocol,
+              ppfdKey: entry.ppfdKey,
+            },
+          ]
+        : [],
+    ),
   );
 
   let model = $derived(initModel());
 
-  let simulatorRefs = $state<Record<number, Simulator | undefined>>({});
-  let scannerRefs = $state<Record<number, ParameterScanSimulator | undefined>>(
-    {},
-  );
-  let pamRefs = $state<Record<number, PamSimulator | undefined>>({});
-  let outcomeHeatmapRefs = $state<Record<number, OutcomeHeatmap | undefined>>(
-    {},
-  );
+  // One analysis pool per page, created on the first run.
+  const runner = createAnalysisRunner(createPagePool);
+  onDestroy(() => runner.dispose());
+
+  // Bumped whenever the live model changes (slider commit, edit, load,
+  // reset, fit): every analysis re-runs. View settings never do.
+  let modelVersion = $state(0);
 
   let analysisById = $derived.by(() => {
     // transient lookup rebuilt by this derived, not reactive state
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
-    const map = new Map<number, Analyses[number]>();
+    const map = new Map<number, Analysis>();
     for (const analysis of analyses) {
-      map.set(analysis.id, analysis);
+      map.set(analysis.entry.id, analysis);
     }
     return map;
   });
 
+  let boxes = $derived(
+    analyses.map(({ entry, view }) => ({ ...view, id: entry.id })),
+  );
+
   function runAllSimulations() {
-    for (const simulator of Object.values(simulatorRefs)) {
-      simulator?.runSimulation(model);
-    }
-    for (const scanner of Object.values(scannerRefs)) {
-      scanner?.runScan(model);
-    }
-    for (const pam of Object.values(pamRefs)) {
-      pam?.runSimulation(model);
-    }
-    for (const heatmap of Object.values(outcomeHeatmapRefs)) {
-      heatmap?.runScan(model);
-    }
+    modelVersion++;
+  }
+
+  function replaceAnalysis(updated: Analysis) {
+    analyses = analyses.map((a) =>
+      a.entry.id === updated.entry.id ? updated : a,
+    );
   }
 
   let parSliders = $derived.by(() => {
@@ -261,68 +263,75 @@
   }
 
   function addTimeCourse(box: Box) {
-    const newAnalysis: SimulationAnalysis = {
-      type: "simulation",
-      id: box.id,
-      idx: analyses.length,
-      title: "New",
-      span: box.span,
-      tEnd: 10,
-      yMin: undefined,
-      yMax: undefined,
-      xMin: undefined,
-      xMax: undefined,
-      timeoutInSeconds: 20,
-      backend: backends.wasmRadau5,
-      nTimePoints: 100,
-      lineDisplay: "current",
-    };
-    analyses = [...analyses, newAnalysis];
+    analyses = [
+      ...analyses,
+      {
+        entry: {
+          kind: "simulation",
+          id: box.id,
+          method: "radau5",
+          timeoutInSeconds: 20,
+          tEnd: 10,
+          nTimePoints: 100,
+        },
+        view: {
+          title: "New",
+          idx: analyses.length,
+          span: box.span,
+          lineDisplay: "current",
+        },
+      },
+    ];
   }
 
   function addPam(box: Box) {
-    const newPam: PamAnalysis = {
-      type: "pam",
-      id: box.id,
-      idx: analyses.length,
-      title: "PAM",
-      span: box.span,
-      yMax: undefined,
-      timeoutInSeconds: 60,
-      backend: backends.wasmRadau5,
-      ppfdKey: "PPFD",
-      fluoKey: "Fluo",
-      nTimePoints: 100,
-      lineDisplay: "current",
-      pamProtocol: [
-        {
-          steps: [
-            { pfd: 0, duration: 2 },
-            { pfd: 5000, duration: 0.8 },
+    analyses = [
+      ...analyses,
+      {
+        entry: {
+          kind: "pam",
+          id: box.id,
+          method: "radau5",
+          timeoutInSeconds: 60,
+          ppfdKey: "PPFD",
+          fluoKey: "Fluo",
+          nTimePoints: 100,
+          pamProtocol: [
+            {
+              steps: [
+                { pfd: 0, duration: 2 },
+                { pfd: 5000, duration: 0.8 },
+              ],
+              repetitions: 1,
+            },
+            {
+              steps: [
+                { pfd: 0, duration: 27.2 },
+                { pfd: 5000, duration: 0.8 },
+              ],
+              repetitions: 1,
+            },
+            {
+              steps: [
+                { pfd: 100, duration: 84.2 },
+                { pfd: 5000, duration: 0.8 },
+              ],
+              repetitions: 3,
+            },
+            {
+              steps: [{ pfd: 100, duration: 14.2 }],
+              repetitions: 1,
+            },
           ],
-          repetitions: 1,
         },
-        {
-          steps: [
-            { pfd: 0, duration: 27.2 },
-            { pfd: 5000, duration: 0.8 },
-          ],
-          repetitions: 1,
+        view: {
+          title: "PAM",
+          idx: analyses.length,
+          span: box.span,
+          lineDisplay: "current",
         },
-        {
-          steps: [
-            { pfd: 100, duration: 84.2 },
-            { pfd: 5000, duration: 0.8 },
-          ],
-          repetitions: 3,
-        },
-        {
-          steps: [{ pfd: 100, duration: 14.2 }],
-          repetitions: 1,
-        },
-      ],
-    };
-    analyses = [...analyses, newPam];
+      },
+    ];
   }
 
   function addParameterScan(box: Box) {
@@ -331,27 +340,30 @@
     // ParameterScanEditor's own dropdown then excludes as an option.
     const owned = model.nnBlockScaleParameterNames();
     const firstParam = model.parameters.keys().find((k) => !owned.has(k)) ?? "";
-    const newScan: ParameterScanAnalysis = {
-      type: "parameterScan",
-      id: box.id,
-      idx: analyses.length,
-      title: `Parameter Scan`,
-      span: 3,
-      parameter: firstParam,
-      min: 0,
-      max: 10,
-      steps: 20,
-      tEnd: 10_000,
-      tolerance: 1e-4,
-      xMin: undefined,
-      xMax: undefined,
-      yMin: undefined,
-      yMax: undefined,
-      timeoutInSeconds: 120,
-      backend: backends.wasmRadau5,
-      lineDisplay: "current",
-    };
-    analyses = [...analyses, newScan];
+    analyses = [
+      ...analyses,
+      {
+        entry: {
+          kind: "parameterScan",
+          id: box.id,
+          method: "radau5",
+          timeoutInSeconds: 120,
+          parameter: firstParam,
+          min: 0,
+          max: 10,
+          steps: 20,
+          mode: "finalValue",
+          tEnd: 10_000,
+          tolerance: 1e-4,
+        },
+        view: {
+          title: "Parameter Scan",
+          idx: analyses.length,
+          span: 3,
+          lineDisplay: "current",
+        },
+      },
+    ];
   }
 </script>
 
@@ -365,23 +377,31 @@
       <a
         class="light"
         style="font-size: var(--text-sm);"
-        href={resolve("/models")}>Models</a
+        href={resolve("/models")}
       >
+        Models
+      </a>
       <span
         class="light"
-        style="font-size: var(--text-sm);">/</span
+        style="font-size: var(--text-sm);"
       >
+        /
+      </span>
       <span
         class="bold"
-        style="font-size: var(--text-sm);">{name}</span
+        style="font-size: var(--text-sm);"
       >
+        {name}
+      </span>
     </Pair>
     <Pair justify="end">
       {#if model instanceof KineticModelBuilder}
         <Button
           variant="secondary"
-          onclick={() => fileInput?.click()}>Load</Button
+          onclick={() => fileInput?.click()}
         >
+          Load
+        </Button>
       {/if}
 
       <ButtonMenu label="Save">
@@ -398,8 +418,10 @@
         onclick={() => {
           model = initModel();
           runAllSimulations();
-        }}>Reset</Button
+        }}
       >
+        Reset
+      </Button>
       <Button onclick={() => modelEditorEl?.showModal()}>Edit model</Button>
     </Pair>
   </Row>
@@ -504,71 +526,46 @@
   </Pair>
 
   <DynBoxRow
-    items={analyses}
+    items={boxes}
     onAdd={handleAdd}
     onRemove={(box) => {
-      analyses = analyses.filter((a) => a.id !== box.id);
-      delete simulatorRefs[box.id];
-      simulatorRefs = { ...simulatorRefs };
-      delete scannerRefs[box.id];
-      scannerRefs = { ...scannerRefs };
-      delete pamRefs[box.id];
-      pamRefs = { ...pamRefs };
-      delete outcomeHeatmapRefs[box.id];
-      outcomeHeatmapRefs = { ...outcomeHeatmapRefs };
+      analyses = analyses.filter((a) => a.entry.id !== box.id);
     }}
   >
     {#snippet children({ box })}
       {@const analysis = analysisById.get(box.id)}
       {#if analysis}
-        {#if analysis.type === "simulation"}
+        {@const { entry, view } = analysis}
+        {#if entry.kind === "simulation"}
           <Simulator
-            bind:this={simulatorRefs[box.id]}
             model={model}
-            tEnd={analysis.tEnd}
-            yMax={analysis.yMax}
-            timeoutInSeconds={analysis.timeoutInSeconds}
-            backend={analysis.backend}
-            showDerived={analysis.showDerived ?? false}
-            selectedKeys={analysis.selectedKeys}
-            normalizedKeys={analysis.normalizedKeys}
-            nTimePoints={analysis.nTimePoints ?? 100}
-            lineDisplay={analysis.lineDisplay}
+            modelVersion={modelVersion}
+            entry={entry}
+            view={view}
+            runner={runner}
           />
-        {:else if analysis.type === "parameterScan"}
+        {:else if entry.kind === "parameterScan"}
           <ParameterScanSimulator
-            bind:this={scannerRefs[box.id]}
             model={model}
-            analysis={analysis}
-            tEnd={analysis.tEnd}
-            backend={analysis.backend}
-            showDerived={analysis.showDerived ?? false}
-            selectedKeys={analysis.selectedKeys}
-            normalizedKeys={analysis.normalizedKeys}
-            nTimePoints={1000}
-            lineDisplay={analysis.lineDisplay}
+            modelVersion={modelVersion}
+            entry={entry}
+            view={view}
+            runner={runner}
           />
-        {:else if analysis.type === "pam"}
+        {:else if entry.kind === "pam"}
           <PamSimulator
-            bind:this={pamRefs[box.id]}
             model={model}
-            pamProtocol={analysis.pamProtocol}
-            ppfdKey={analysis.ppfdKey}
-            fluoKey={analysis.fluoKey}
-            yMax={analysis.yMax}
-            timeoutInSeconds={analysis.timeoutInSeconds}
-            backend={analysis.backend}
-            showDerived={analysis.showDerived ?? false}
-            selectedKeys={analysis.selectedKeys}
-            normalizedKeys={analysis.normalizedKeys}
-            nTimePoints={analysis.nTimePoints ?? 100}
-            lineDisplay={analysis.lineDisplay}
+            modelVersion={modelVersion}
+            entry={entry}
+            view={view}
+            runner={runner}
           />
-        {:else if analysis.type === "outcomeHeatmap"}
+        {:else if entry.kind === "outcomeHeatmap"}
           <OutcomeHeatmap
-            bind:this={outcomeHeatmapRefs[box.id]}
             model={model}
-            analysis={analysis}
+            modelVersion={modelVersion}
+            entry={entry}
+            runner={runner}
           />
         {/if}
       {/if}
@@ -675,60 +672,42 @@
   />
 </Popover>
 
-{#each analyses as analysis (analysis.id)}
+{#each analyses as analysis (analysis.entry.id)}
+  {@const id = analysis.entry.id}
+  {@const entry = analysis.entry}
   <Popover
     size="sm"
-    popovertarget={`analysis-editor-${analysis.id}`}
+    popovertarget={`analysis-editor-${id}`}
     label="Analysis settings"
-    bind:el={analysisEditorEls[analysis.id]}
+    bind:el={analysisEditorEls[id]}
   >
-    {#if analysis.type === "simulation"}
+    {#if entry.kind === "simulation"}
       <AnalysisEditor
-        parent={analysis}
+        parent={{ entry, view: analysis.view }}
         model={model}
-        onSave={(updated) => {
-          analyses = analyses.map((a) =>
-            a.id === analysis.id ? updated : a,
-          ) as Analyses;
-          simulatorRefs[analysis.id]?.runSimulation(model);
-        }}
-        popovertarget={`analysis-editor-${analysis.id}`}
+        onSave={replaceAnalysis}
+        popovertarget={`analysis-editor-${id}`}
       />
-    {:else if analysis.type === "parameterScan"}
+    {:else if entry.kind === "parameterScan"}
       <ParameterScanEditor
-        parent={analysis}
+        parent={{ entry, view: analysis.view }}
         model={model}
-        onSave={(updated) => {
-          analyses = analyses.map((a) =>
-            a.id === analysis.id ? updated : a,
-          ) as Analyses;
-          scannerRefs[analysis.id]?.runScan(model);
-        }}
-        popovertarget={`analysis-editor-${analysis.id}`}
+        onSave={replaceAnalysis}
+        popovertarget={`analysis-editor-${id}`}
       />
-    {:else if analysis.type === "pam"}
+    {:else if entry.kind === "pam"}
       <PamScanEditor
-        parent={analysis}
+        parent={{ entry, view: analysis.view }}
         model={model}
-        onSave={(updated) => {
-          analyses = analyses.map((a) =>
-            a.id === analysis.id ? updated : a,
-          ) as Analyses;
-          pamRefs[analysis.id]?.runSimulation(model);
-        }}
-        popovertarget={`analysis-editor-${analysis.id}`}
+        onSave={replaceAnalysis}
+        popovertarget={`analysis-editor-${id}`}
       />
-    {:else if analysis.type === "outcomeHeatmap"}
+    {:else if entry.kind === "outcomeHeatmap"}
       <OutcomeHeatmapEditor
-        parent={analysis}
+        parent={{ entry, view: analysis.view }}
         model={model}
-        onSave={(updated) => {
-          analyses = analyses.map((a) =>
-            a.id === analysis.id ? updated : a,
-          ) as Analyses;
-          outcomeHeatmapRefs[analysis.id]?.runScan(model);
-        }}
-        popovertarget={`analysis-editor-${analysis.id}`}
+        onSave={replaceAnalysis}
+        popovertarget={`analysis-editor-${id}`}
       />
     {/if}
   </Popover>

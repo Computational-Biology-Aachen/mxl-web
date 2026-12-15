@@ -1,6 +1,6 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
-  import { backends, type Analyses } from "#lib";
+  import type { Analyses } from "#lib";
   import AnalysesDashboard from "#lib/AnalysesDashboard.svelte";
   import type { PamGroup } from "#lib/protocol.js";
   import { SectionMain as Main } from "@computational-biology-aachen/design";
@@ -19,23 +19,26 @@
 
   let analyses: Analyses = $state([
     {
-      type: "pam" as const,
-      id: 0,
-      idx: 0,
-      title: "PAM Fluorescence",
-      span: 6,
-      col: 1,
-      yMax: undefined,
-      timeoutInSeconds: 60,
-      backend: backends.wasmRadau5,
-      ppfdKey: "PPFD",
-      fluoKey: "Fluo",
-      pamProtocol: measurementProtocol,
-      showDerived: true,
-      selectedKeys: ["Fluo"],
-      normalizedKeys: ["Fluo"],
-      nTimePoints: 100,
-      lineDisplay: "last",
+      entry: {
+        kind: "pam",
+        id: 0,
+        method: "radau5",
+        timeoutInSeconds: 60,
+        ppfdKey: "PPFD",
+        fluoKey: "Fluo",
+        pamProtocol: measurementProtocol,
+        nTimePoints: 100,
+      },
+      view: {
+        title: "PAM Fluorescence",
+        idx: 0,
+        col: 1,
+        span: 6,
+        showDerived: true,
+        selectedKeys: ["Fluo"],
+        normalizedKeys: ["Fluo"],
+        lineDisplay: "last",
+      },
     },
   ]);
 </script>

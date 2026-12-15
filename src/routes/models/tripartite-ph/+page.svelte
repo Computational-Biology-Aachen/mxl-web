@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { backends, type Analyses } from "#lib";
+  import type { Analyses } from "#lib";
   import AnalysesDashboard from "#lib/AnalysesDashboard.svelte";
   import mibinetLogo from "#lib/assets/logos/mibinet.png";
   import PublicationBadge from "#lib/PublicationBadge.svelte";
@@ -9,39 +9,45 @@
 
   let analyses: Analyses = $state([
     {
-      type: "simulation" as const,
-      id: 0,
-      idx: 0,
-      title: "Time course",
-      col: 1,
-      span: 3,
-      tEnd: 500,
-      xMin: undefined,
-      xMax: undefined,
-      yMin: undefined,
-      yMax: undefined,
-      timeoutInSeconds: 20,
-      backend: backends.wasmRadau5,
-      nTimePoints: 500,
-      lineDisplay: "first",
+      entry: {
+        kind: "simulation",
+        id: 0,
+        method: "radau5",
+        timeoutInSeconds: 20,
+        tEnd: 500,
+        nTimePoints: 500,
+      },
+      view: {
+        title: "Time course",
+        idx: 0,
+        col: 1,
+        span: 3,
+        lineDisplay: "first",
+      },
     },
     {
-      type: "outcomeHeatmap" as const,
-      id: 1,
-      idx: 1,
-      title: "Ecological outcome",
-      span: 3,
-      xParameter: "mu_PS_max",
-      xMin: 0.1,
-      xMax: 0.8,
-      xSteps: 31,
-      yParameter: "pH",
-      yMin: 4.5,
-      yMax: 7.5,
-      ySteps: 31,
-      tEnd: 50,
+      entry: {
+        kind: "outcomeHeatmap",
+        id: 1,
+        method: "radau5",
+        timeoutInSeconds: 120,
+        xParameter: "mu_PS_max",
+        xMin: 0.1,
+        xMax: 0.8,
+        xSteps: 31,
+        yParameter: "pH",
+        yMin: 4.5,
+        yMax: 7.5,
+        ySteps: 31,
+        tEnd: 50,
+      },
+      view: {
+        title: "Ecological outcome",
+        idx: 1,
+        span: 3,
+      },
     },
-  ] as Analyses);
+  ]);
 </script>
 
 <svelte:head>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { backends, type Analyses } from "#lib";
+  import type { Analyses } from "#lib";
   import AnalysesDashboard from "#lib/AnalysesDashboard.svelte";
   import mibinetLogo from "#lib/assets/logos/mibinet.png";
   import scheme from "#lib/assets/tripartite-scheme.png";
@@ -10,41 +10,42 @@
 
   let analyses: Analyses = $state([
     {
-      type: "simulation" as const,
-      id: 0,
-      idx: 0,
-      title: "Time course",
-      col: 1,
-      span: 3,
-      tEnd: 100,
-      xMin: undefined,
-      xMax: undefined,
-      yMin: undefined,
-      yMax: undefined,
-      timeoutInSeconds: 20,
-      backend: backends.wasmRadau5,
-      nTimePoints: 500,
-      lineDisplay: "first",
+      entry: {
+        kind: "simulation",
+        id: 0,
+        method: "radau5",
+        timeoutInSeconds: 20,
+        tEnd: 100,
+        nTimePoints: 500,
+      },
+      view: {
+        title: "Time course",
+        idx: 0,
+        col: 1,
+        span: 3,
+        lineDisplay: "first",
+      },
     },
     {
-      type: "parameterScan" as const,
-      id: 1,
-      idx: 1,
-      title: "Public metabolizer growth rate scan",
-      span: 3,
-      parameter: "growthRatePublic",
-      min: 0.4,
-      max: 0.8,
-      steps: 5,
-      tEnd: 10_000,
-      tolerance: 1e-4,
-      xMin: undefined,
-      xMax: undefined,
-      yMin: undefined,
-      yMax: undefined,
-      timeoutInSeconds: 120,
-      backend: backends.wasmRadau5,
-      lineDisplay: "current" as const,
+      entry: {
+        kind: "parameterScan",
+        id: 1,
+        method: "radau5",
+        timeoutInSeconds: 120,
+        parameter: "growthRatePublic",
+        min: 0.4,
+        max: 0.8,
+        steps: 5,
+        mode: "finalValue",
+        tEnd: 10_000,
+        tolerance: 1e-4,
+      },
+      view: {
+        title: "Public metabolizer growth rate scan",
+        idx: 1,
+        span: 3,
+        lineDisplay: "current",
+      },
     },
   ]);
 </script>

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { backends, type Analyses } from "#lib";
+  import type { Analyses } from "#lib";
   import AnalysesDashboard from "#lib/AnalysesDashboard.svelte";
   import type { PamGroup } from "#lib/protocol.js";
   import { SectionMain as Main } from "@computational-biology-aachen/design";
@@ -31,40 +31,43 @@
 
   let analyses: Analyses = $state([
     {
-      type: "simulation" as const,
-      id: 0,
-      idx: 0,
-      title: "Time course",
-      col: 1,
-      span: 3,
-      tEnd: 100,
-      xMin: undefined,
-      xMax: undefined,
-      yMin: undefined,
-      yMax: undefined,
-      timeoutInSeconds: 30,
-      backend: backends.wasmRadau5,
-      nTimePoints: 500,
-      lineDisplay: "last",
+      entry: {
+        kind: "simulation",
+        id: 0,
+        method: "radau5",
+        timeoutInSeconds: 30,
+        tEnd: 100,
+        nTimePoints: 500,
+      },
+      view: {
+        title: "Time course",
+        idx: 0,
+        col: 1,
+        span: 3,
+        lineDisplay: "last",
+      },
     },
     {
-      type: "pam" as const,
-      id: 1,
-      idx: 1,
-      title: "PAM Fluorescence",
-      col: 4,
-      span: 3,
-      yMax: undefined,
-      timeoutInSeconds: 60,
-      backend: backends.wasmRadau5,
-      ppfdKey: "PPFD",
-      fluoKey: "Fluo",
-      pamProtocol: defaultPamProtocol,
-      showDerived: true,
-      selectedKeys: ["Fluo"],
-      normalizedKeys: ["Fluo"],
-      nTimePoints: 100,
-      lineDisplay: "last",
+      entry: {
+        kind: "pam",
+        id: 1,
+        method: "radau5",
+        timeoutInSeconds: 60,
+        ppfdKey: "PPFD",
+        fluoKey: "Fluo",
+        pamProtocol: defaultPamProtocol,
+        nTimePoints: 100,
+      },
+      view: {
+        title: "PAM Fluorescence",
+        idx: 1,
+        col: 4,
+        span: 3,
+        showDerived: true,
+        selectedKeys: ["Fluo"],
+        normalizedKeys: ["Fluo"],
+        lineDisplay: "last",
+      },
     },
   ]);
 </script>

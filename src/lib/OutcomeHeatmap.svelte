@@ -2,41 +2,48 @@
   @component
 
   Ecological outcome heatmap: for each point on a 2D grid of two parameter
-  values, simulate the model to `analysis.tEnd`, classify the final
+  values, simulate the model to `entry.tEnd`, classify the final
   Public/Cheater/Private composition into one of six ecological outcomes
   (reproducing Steps 26-29 of the tripartite-ph model's source notebook,
   `Tripartite_environmental_model_analysis(without data).ipynb`), and render
   the grid via `CategoricalHeatmap`.
 
-  Wired into `AnalysesDashboard` as the `"outcomeHeatmap"` Analysis variant
-  (see `$lib/index.ts` and `OutcomeHeatmapEditor.svelte`) exactly like
+  Wired into `AnalysesDashboard` as the `"outcomeHeatmap"` entry kind
+  (see `analyses.ts` and `OutcomeHeatmapEditor.svelte`) exactly like
   `TimeCourse`/`ParameterScan`: the two swept parameters, their ranges, step
   counts, and `tEnd` are user-editable, every other parameter/initial
   condition uses the live model's current value (whatever the sliders above
-  are set to), and `runScan` is re-run automatically on every slider commit
-  via `AnalysesDashboard`'s `runAllSimulations`, not a manual button.
+  are set to), and the grid re-runs on every slider commit. The grid runs as
+  a scan on the page's analysis pool, in batches, so it fills as it goes.
 
   Unlike the other variants this still isn't fully generic: the
   classification itself reads fixed variable names
   ("PublicMetabolizer"/"Cheater"/"PrivateMetabolizer"), hardcoded to the
-  tripartite-ph model specifically — the same way `PamAnalysis` is only
+  tripartite-ph model specifically — the same way `PamEntry` is only
   meaningful for a model exposing PPFD/Fluo-like variables.
 -->
 <script lang="ts">
-  import { backends, type OutcomeHeatmapAnalysis } from "#lib";
-  import { createWasmPool } from "#lib/stores/backends.js";
-  import type { WorkerPool } from "@computational-biology-aachen/mxlweb-core/workers";
-  import type { SimulationResult } from "@computational-biology-aachen/mxlweb-core/workers";
-  import { WorkerManager } from "@computational-biology-aachen/mxlweb-core/workers";
-  import { linspace } from "#lib/utils.js";
   import type { ModelBuilderBase } from "@computational-biology-aachen/mxlweb-core";
-  import { onDestroy, onMount } from "svelte";
+  import { SimErrDisplay } from "@computational-biology-aachen/mxlweb-core/fit";
+  import { outcomeHeatmapJob, type OutcomeHeatmapEntry } from "./analyses";
+  import type { AnalysisRunner, RunError } from "./analysisRunner";
   import CategoricalHeatmap from "./CategoricalHeatmap.svelte";
+  import { rerunAnalysis } from "./rerun.svelte";
+  import { linspace } from "./utils";
 
   let {
     model,
-    analysis,
-  }: { model: ModelBuilderBase; analysis: OutcomeHeatmapAnalysis } = $props();
+    modelVersion,
+    entry,
+    runner,
+  }: {
+    model: ModelBuilderBase;
+    modelVersion: number;
+    entry: OutcomeHeatmapEntry;
+    runner: AnalysisRunner;
+  } = $props();
+
+  const OUTPUTS = ["PublicMetabolizer", "Cheater", "PrivateMetabolizer"];
 
   const COLLAPSE_FRACTION = 0.01;
   const DOMINANCE_FRACTION = 0.5;
@@ -89,138 +96,73 @@
     return UNSTABLE;
   }
 
-  let xValues = $derived(
-    linspace(analysis.xMin, analysis.xMax, analysis.xSteps),
-  );
-  let yValues = $derived(
-    linspace(analysis.yMin, analysis.yMax, analysis.ySteps),
-  );
+  let xValues = $derived(linspace(entry.xMin, entry.xMax, entry.xSteps));
+  let yValues = $derived(linspace(entry.yMin, entry.yMax, entry.ySteps));
   let xLabel = $derived(
-    model.parameters.get(analysis.xParameter)?.displayName ??
-      analysis.xParameter,
+    model.parameters.get(entry.xParameter)?.displayName ?? entry.xParameter,
   );
   let yLabel = $derived(
-    model.parameters.get(analysis.yParameter)?.displayName ??
-      analysis.yParameter,
+    model.parameters.get(entry.yParameter)?.displayName ?? entry.yParameter,
   );
 
-  let grid = $state<(number | null)[][]>([]);
+  let grid = $state.raw<(number | null)[][]>([]);
   let completedCount = $state(0);
   let erroredCount = $state(0);
-  let totalCount = $state(0);
   let running = $state(false);
+  let err = $state<RunError | undefined>(undefined);
 
-  let pool: WorkerPool | null = null;
-  let unsubscribe: (() => void) | null = null;
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity
-  const requestMap = new Map<string, { i: number; j: number }>();
-  // Set at the start of each runScan() call — every request from that call
-  // shares the same variable ordering, so these don't need to be per-result.
-  let pIdx = -1;
-  let cIdx = -1;
-  let mIdx = -1;
-
-  function handleResult(data: SimulationResult) {
-    if (!data.requestId) return;
-    const entry = requestMap.get(data.requestId);
-    if (!entry) return;
-    requestMap.delete(data.requestId);
-
-    if (data.err !== undefined) {
-      erroredCount++;
-      completedCount++;
-      return;
-    }
-
-    const lastValues = data.values[data.values.length - 1];
-    const p = lastValues[pIdx];
-    const c = lastValues[cIdx];
-    const m = lastValues[mIdx];
-
-    const row = grid[entry.i];
-    row[entry.j] = classifyOutcome(p, c, m);
-    grid[entry.i] = [...row];
-    completedCount++;
-
-    if (completedCount >= totalCount) running = false;
-  }
-
-  function teardownPool() {
-    unsubscribe?.();
-    unsubscribe = null;
-    pool?.terminate();
-    pool = null;
-  }
-
-  export function runScan(currentModel: ModelBuilderBase) {
-    teardownPool();
-    requestMap.clear();
-
-    const xs = xValues;
-    const ys = yValues;
-    grid = ys.map(() => xs.map(() => null));
-    completedCount = 0;
-    erroredCount = 0;
-    totalCount = xs.length * ys.length;
-    running = true;
-
-    pool = createWasmPool(navigator.hardwareConcurrency || 4);
-    unsubscribe = pool.onMessage(handleResult);
-
-    // The compiled WAT/derived-JS source, parameter/variable names, and
-    // initial values depend only on model structure, not current parameter
-    // values (those travel separately as `pars`) — identical for every grid
-    // point. Build them once instead of recompiling the model per point;
-    // only `pars` (the two swept axis values) varies.
-    const baseReq = backends.wasmRadau5.buildRequest(currentModel, {});
-    const initialValues = currentModel.resolveInitialValues();
-    const rhsNames = currentModel.getNames();
-    pIdx = rhsNames.indexOf("PublicMetabolizer");
-    cIdx = rhsNames.indexOf("Cheater");
-    mIdx = rhsNames.indexOf("PrivateMetabolizer");
-    const parNames = baseReq.parNames!;
-    const xIdx = parNames.indexOf(analysis.xParameter);
-    const yIdx = parNames.indexOf(analysis.yParameter);
-
-    ys.forEach((yVal, i) => {
-      xs.forEach((xVal, j) => {
-        const requestId = WorkerManager.generateRequestId();
-        requestMap.set(requestId, { i, j });
-
-        const pars = [...baseReq.pars];
-        pars[xIdx] = xVal;
-        pars[yIdx] = yVal;
-
-        pool!.postMessage({
-          ...baseReq,
-          pars,
-          initialValues,
-          rhsNames,
-          allDerivedNames: [],
-          selectDerivedNames: [],
-          tEnd: analysis.tEnd,
-          requestId,
-          calculateDerived: false,
-          nTimePoints: 2,
-        });
-      });
-    });
-  }
-
-  onMount(() => runScan(model));
-  onDestroy(teardownPool);
+  rerunAnalysis({
+    runner: () => runner,
+    entry: () => entry,
+    modelVersion: () => modelVersion,
+    start: () => {
+      const nx = xValues.length;
+      grid = yValues.map(() => xValues.map(() => null));
+      completedCount = 0;
+      erroredCount = 0;
+      err = undefined;
+      running = true;
+      return {
+        job: outcomeHeatmapJob(entry, model, OUTPUTS),
+        onPartial: ({ start, value }) => {
+          const next = grid.map((row) => [...row]);
+          value.forEach((finals, k) => {
+            const i = Math.floor((start + k) / nx);
+            const j = (start + k) % nx;
+            if (finals.every(Number.isFinite)) {
+              next[i][j] = classifyOutcome(finals[0], finals[1], finals[2]);
+            } else {
+              erroredCount++;
+            }
+          });
+          completedCount += value.length;
+          grid = next;
+        },
+        onResult: () => {
+          running = false;
+        },
+      };
+    },
+    onError: (e) => {
+      err = e;
+      running = false;
+    },
+  });
 </script>
 
 <div class="heatmap-section">
   <p class="caption">
-    Community outcome at t = {analysis.tEnd} h
+    Community outcome at t = {entry.tEnd} h
   </p>
+  {#if err}
+    <SimErrDisplay err={err} />
+  {/if}
   <div class="progress">
     {#if running}
       <div class="spinner"></div>
     {/if}
     <span class="counter">
-      {completedCount} / {totalCount} finished
+      {completedCount} / {xValues.length * yValues.length} finished
       {#if erroredCount > 0}
         &nbsp;&middot;&nbsp;<span class="errored">{erroredCount} errored</span>
       {/if}

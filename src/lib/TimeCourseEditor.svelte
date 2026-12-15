@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { allBackends, type Backend, type SimulationAnalysis } from "#lib";
+  import { METHODS, type Analysis, type SimulationEntry } from "#lib";
   import {
     Button,
     InputCheckbox,
@@ -20,37 +20,43 @@
     onSave,
     popovertarget,
   }: {
-    parent: SimulationAnalysis;
+    parent: Analysis<SimulationEntry>;
     model: ModelBuilderBase;
-    onSave: (options: SimulationAnalysis) => void;
+    onSave: (analysis: Analysis<SimulationEntry>) => void;
     popovertarget: string;
   } = $props();
 
   // Every editor is mounted at once (inside Popovers), so ids must be unique.
   const uid = $props.id();
 
-  let tEnd = $derived(parent.tEnd);
-  let xMin: number = $derived(parent.xMin || 0);
-  let xMax: number = $derived(parent.xMax || 10);
-  let yMin: number = $derived(parent.yMin || 0);
-  let yMax: number = $derived(parent.yMax || 10);
-  let xMinAuto: boolean = $derived(untrack(() => parent.xMin) ? false : true);
-  let xMaxAuto: boolean = $derived(untrack(() => parent.xMax) ? false : true);
-  let yMinAuto: boolean = $derived(untrack(() => parent.yMin) ? false : true);
-  let yMaxAuto: boolean = $derived(untrack(() => parent.yMax) ? false : true);
-  let title = $derived(parent.title);
-  let timeoutInSeconds = $derived(parent.timeoutInSeconds);
-  let backend = $state<Backend>(untrack(() => parent.backend));
-  let showDerived = $state(untrack(() => parent.showDerived ?? false));
-  let nTimePoints = $state(untrack(() => parent.nTimePoints ?? 100));
-  let lineDisplay = $state(untrack(() => parent.lineDisplay));
+  let tEnd = $derived(parent.entry.tEnd);
+  let xMin: number = $derived(parent.view.xMin || 0);
+  let xMax: number = $derived(parent.view.xMax || 10);
+  let yMin: number = $derived(parent.view.yMin || 0);
+  let yMax: number = $derived(parent.view.yMax || 10);
+  let xMinAuto: boolean = $derived(
+    untrack(() => parent.view.xMin) ? false : true,
+  );
+  let xMaxAuto: boolean = $derived(
+    untrack(() => parent.view.xMax) ? false : true,
+  );
+  let yMinAuto: boolean = $derived(
+    untrack(() => parent.view.yMin) ? false : true,
+  );
+  let yMaxAuto: boolean = $derived(
+    untrack(() => parent.view.yMax) ? false : true,
+  );
+  let title = $derived(parent.view.title);
+  let timeoutInSeconds = $derived(parent.entry.timeoutInSeconds);
+  let method = $state(untrack(() => parent.entry.method));
+  let showDerived = $state(untrack(() => parent.view.showDerived ?? false));
+  let nTimePoints = $state(untrack(() => parent.entry.nTimePoints));
+  let lineDisplay = $state(untrack(() => parent.view.lineDisplay ?? "current"));
   let varQuery = $state("");
 
   let allAvailableKeys = $derived([
     ...model.variables.keys(),
-    ...(showDerived
-      ? [...model.sortDependencies(), ...model.sortReadoutDependencies()]
-      : []),
+    ...(showDerived ? model.derivedNames() : []),
   ]);
 
   let filteredKeys = $derived(
@@ -58,11 +64,11 @@
   );
 
   let selectedKeys = $state<string[] | undefined>(
-    untrack(() => parent.selectedKeys),
+    untrack(() => parent.view.selectedKeys),
   );
 
   let normalizedKeys = $state<string[]>(
-    untrack(() => parent.normalizedKeys ?? []),
+    untrack(() => parent.view.normalizedKeys ?? []),
   );
 
   function keyLabel(key: string): string {
@@ -106,24 +112,26 @@
   <Button
     onclick={() =>
       onSave({
-        ...parent,
-        tEnd,
-        xMin: xMinAuto ? undefined : xMin,
-        xMax: xMaxAuto ? undefined : xMax,
-        yMin: yMinAuto ? undefined : yMin,
-        yMax: yMaxAuto ? undefined : yMax,
-        title: title,
-        timeoutInSeconds: timeoutInSeconds,
-        backend: backend,
-        showDerived,
-        selectedKeys,
-        normalizedKeys: normalizedKeys.length > 0 ? normalizedKeys : undefined,
-        nTimePoints,
-        lineDisplay,
+        entry: { ...parent.entry, tEnd, timeoutInSeconds, method, nTimePoints },
+        view: {
+          ...parent.view,
+          title,
+          xMin: xMinAuto ? undefined : xMin,
+          xMax: xMaxAuto ? undefined : xMax,
+          yMin: yMinAuto ? undefined : yMin,
+          yMax: yMaxAuto ? undefined : yMax,
+          showDerived,
+          selectedKeys,
+          normalizedKeys:
+            normalizedKeys.length > 0 ? normalizedKeys : undefined,
+          lineDisplay,
+        },
       })}
     popovertarget={popovertarget}
-    popovertargetaction="hide">Save</Button
+    popovertargetaction="hide"
   >
+    Save
+  </Button>
 </Row>
 
 <InputText
@@ -178,12 +186,12 @@
 />
 
 <InputChoice
-  id="tc-backend"
-  label="Backend"
-  bind:value={backend}
+  id="{uid}-method"
+  label="Method"
+  bind:value={method}
 >
-  {#each allBackends as b (b.id)}
-    <option value={b}>{b.label}</option>
+  {#each METHODS as m (m.id)}
+    <option value={m.id}>{m.label}</option>
   {/each}
 </InputChoice>
 

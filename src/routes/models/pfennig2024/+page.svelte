@@ -1,46 +1,46 @@
 <script lang="ts">
-  import { backends, type Analyses } from "#lib";
+  import type { Analyses } from "#lib";
   import AnalysesDashboard from "#lib/AnalysesDashboard.svelte";
   import { SectionMain as Main } from "@computational-biology-aachen/design";
   import { initModel } from "./model";
 
   let analyses: Analyses = $state([
     {
-      type: "simulation" as const,
-      id: 0,
-      idx: 0,
-      title: "Time course",
-      col: 1,
-      span: 3,
-      tEnd: 300,
-      xMin: undefined,
-      xMax: undefined,
-      yMin: undefined,
-      yMax: undefined,
-      timeoutInSeconds: 60,
-      backend: backends.wasmRadau5,
-      selectedKeys: ["PQ_ox", "PC_ox", "Fd_ox", "NADPH", "ATP", "OCP"],
-      nTimePoints: 500,
-      lineDisplay: "last",
+      entry: {
+        kind: "simulation",
+        id: 0,
+        method: "radau5",
+        timeoutInSeconds: 60,
+        tEnd: 300,
+        nTimePoints: 500,
+      },
+      view: {
+        title: "Time course",
+        idx: 0,
+        col: 1,
+        span: 3,
+        selectedKeys: ["PQ_ox", "PC_ox", "Fd_ox", "NADPH", "ATP", "OCP"],
+        lineDisplay: "last",
+      },
     },
     {
-      type: "simulation" as const,
-      id: 1,
-      idx: 1,
-      title: "Fluorescence and lumen pH",
-      col: 4,
-      span: 3,
-      tEnd: 300,
-      xMin: undefined,
-      xMax: undefined,
-      yMin: undefined,
-      yMax: undefined,
-      timeoutInSeconds: 60,
-      backend: backends.wasmRadau5,
-      showDerived: true,
-      selectedKeys: ["Fluo", "pHlumen"],
-      nTimePoints: 500,
-      lineDisplay: "last",
+      entry: {
+        kind: "simulation",
+        id: 1,
+        method: "radau5",
+        timeoutInSeconds: 60,
+        tEnd: 300,
+        nTimePoints: 500,
+      },
+      view: {
+        title: "Fluorescence and lumen pH",
+        idx: 1,
+        col: 4,
+        span: 3,
+        showDerived: true,
+        selectedKeys: ["Fluo", "pHlumen"],
+        lineDisplay: "last",
+      },
     },
   ]);
 </script>

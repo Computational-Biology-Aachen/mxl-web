@@ -1,7 +1,8 @@
 <script lang="ts">
-  import type { OutcomeHeatmapAnalysis } from "#lib";
+  import { METHODS, type Analysis, type OutcomeHeatmapEntry } from "#lib";
   import {
     Button,
+    InputChoice,
     InputNumber,
     InputText,
     Row,
@@ -14,22 +15,26 @@
     onSave,
     popovertarget,
   }: {
-    parent: OutcomeHeatmapAnalysis;
+    parent: Analysis<OutcomeHeatmapEntry>;
     model: ModelBuilderBase;
-    onSave: (analysis: OutcomeHeatmapAnalysis) => void;
+    onSave: (analysis: Analysis<OutcomeHeatmapEntry>) => void;
     popovertarget: string;
   } = $props();
 
-  let title = $derived(parent.title);
-  let xParameter = $derived(parent.xParameter);
-  let xMin = $derived(parent.xMin);
-  let xMax = $derived(parent.xMax);
-  let xSteps = $derived(parent.xSteps);
-  let yParameter = $derived(parent.yParameter);
-  let yMin = $derived(parent.yMin);
-  let yMax = $derived(parent.yMax);
-  let ySteps = $derived(parent.ySteps);
-  let tEnd = $derived(parent.tEnd);
+  const uid = $props.id();
+
+  let title = $derived(parent.view.title);
+  let method = $derived(parent.entry.method);
+  let timeoutInSeconds = $derived(parent.entry.timeoutInSeconds);
+  let xParameter = $derived(parent.entry.xParameter);
+  let xMin = $derived(parent.entry.xMin);
+  let xMax = $derived(parent.entry.xMax);
+  let xSteps = $derived(parent.entry.xSteps);
+  let yParameter = $derived(parent.entry.yParameter);
+  let yMin = $derived(parent.entry.yMin);
+  let yMax = $derived(parent.entry.yMax);
+  let ySteps = $derived(parent.entry.ySteps);
+  let tEnd = $derived(parent.entry.tEnd);
 
   // NN block weights/biases are never a valid scan axis (ADR 0005 §2.1.3)
   // — a block is trained as one unit, not swept parameter-by-parameter.
@@ -48,21 +53,27 @@
   <Button
     onclick={() =>
       onSave({
-        ...parent,
-        title,
-        xParameter,
-        xMin,
-        xMax,
-        xSteps,
-        yParameter,
-        yMin,
-        yMax,
-        ySteps,
-        tEnd,
+        view: { ...parent.view, title },
+        entry: {
+          ...parent.entry,
+          method,
+          timeoutInSeconds,
+          xParameter,
+          xMin,
+          xMax,
+          xSteps,
+          yParameter,
+          yMin,
+          yMax,
+          ySteps,
+          tEnd,
+        },
       })}
     popovertarget={popovertarget}
-    popovertargetaction="hide">Save</Button
+    popovertargetaction="hide"
   >
+    Save
+  </Button>
 </Row>
 
 <InputText
@@ -75,6 +86,20 @@
   label="Simulate until: "
   bind:value={tEnd}
 />
+<InputNumber
+  id="heatmap-timeout"
+  label="Simulation timeout in seconds: "
+  bind:value={timeoutInSeconds}
+/>
+<InputChoice
+  id="{uid}-method"
+  label="Method"
+  bind:value={method}
+>
+  {#each METHODS as m (m.id)}
+    <option value={m.id}>{m.label}</option>
+  {/each}
+</InputChoice>
 
 <h3>X axis</h3>
 <div class="field-row">
@@ -84,9 +109,9 @@
     bind:value={xParameter}
   >
     {#each parameterKeys as key (key)}
-      <option value={key}
-        >{model.parameters.get(key)?.displayName ?? key}</option
-      >
+      <option value={key}>
+        {model.parameters.get(key)?.displayName ?? key}
+      </option>
     {/each}
   </select>
 </div>
@@ -114,9 +139,9 @@
     bind:value={yParameter}
   >
     {#each parameterKeys as key (key)}
-      <option value={key}
-        >{model.parameters.get(key)?.displayName ?? key}</option
-      >
+      <option value={key}>
+        {model.parameters.get(key)?.displayName ?? key}
+      </option>
     {/each}
   </select>
 </div>

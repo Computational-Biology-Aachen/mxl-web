@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { backends, type Analyses } from "#lib";
+  import type { Analyses } from "#lib";
   import AnalysesDashboard from "#lib/AnalysesDashboard.svelte";
   import scheme from "#lib/assets/ebeling2026-scheme.png?enhanced";
   import type { PamGroup } from "#lib/protocol.js";
@@ -41,40 +41,46 @@
   ];
   let analyses: Analyses = $state([
     {
-      type: "pam" as const,
-      id: 0,
-      idx: 0,
-      title: "ECS",
-      col: 1,
-      span: 3,
-      yMax: undefined,
-      timeoutInSeconds: 120,
-      backend: backends.wasmRadau5,
-      ppfdKey: "PPFD",
-      pamProtocol: ecsProtocol,
-      showDerived: true,
-      selectedKeys: ["delta_psi", "deltapH_in_volts", "pmf_in_V"],
-      nTimePoints: 100,
-      lineDisplay: "first",
+      entry: {
+        kind: "pam",
+        id: 0,
+        method: "radau5",
+        timeoutInSeconds: 120,
+        ppfdKey: "PPFD",
+        pamProtocol: ecsProtocol,
+        nTimePoints: 100,
+      },
+      view: {
+        title: "ECS",
+        idx: 0,
+        col: 1,
+        span: 3,
+        showDerived: true,
+        selectedKeys: ["delta_psi", "deltapH_in_volts", "pmf_in_V"],
+        lineDisplay: "first",
+      },
     },
     {
-      type: "pam" as const,
-      id: 1,
-      idx: 1,
-      title: "PAM Fluorescence",
-      col: 4,
-      span: 3,
-      yMax: undefined,
-      timeoutInSeconds: 120,
-      backend: backends.wasmRadau5,
-      ppfdKey: "PPFD",
-      fluoKey: "Fluo",
-      pamProtocol: defaultPamProtocol,
-      showDerived: true,
-      selectedKeys: ["Fluo"],
-      normalizedKeys: ["Fluo"],
-      nTimePoints: 100,
-      lineDisplay: "first",
+      entry: {
+        kind: "pam",
+        id: 1,
+        method: "radau5",
+        timeoutInSeconds: 120,
+        ppfdKey: "PPFD",
+        fluoKey: "Fluo",
+        pamProtocol: defaultPamProtocol,
+        nTimePoints: 100,
+      },
+      view: {
+        title: "PAM Fluorescence",
+        idx: 1,
+        col: 4,
+        span: 3,
+        showDerived: true,
+        selectedKeys: ["Fluo"],
+        normalizedKeys: ["Fluo"],
+        lineDisplay: "first",
+      },
     },
   ]);
 </script>

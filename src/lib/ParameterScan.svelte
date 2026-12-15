@@ -1,230 +1,135 @@
 <!--
  @component
- Parameter scan (simulation until steady-state for multiple parameter sets)
+ Parameter scan: the final value (or steady state) per parameter value,
+ filled batch by batch. Re-runs when its entry or the model version changes;
+ view settings only re-draw.
 -->
 
 <script lang="ts">
-  import type { ParameterScanAnalysis } from "#lib";
   import { LineChart } from "@computational-biology-aachen/design";
   import type { ModelBuilderBase } from "@computational-biology-aachen/mxlweb-core";
-  import { onMount } from "svelte";
   import { SimErrDisplay } from "@computational-biology-aachen/mxlweb-core/fit";
-  import type { Backend } from "./stores/backends";
   import {
-    WorkerManager,
-    type SimulationError,
-    type SimulationResult,
-  } from "@computational-biology-aachen/mxlweb-core/workers";
-  import { linspace } from "./utils";
+    parameterScanJob,
+    type ParameterScanEntry,
+    type ScanPoint,
+    type ViewSettings,
+  } from "./analyses";
+  import type { AnalysisRunner, RunError } from "./analysisRunner";
+  import { lineDatasets } from "./chartData";
+  import { rerunAnalysis } from "./rerun.svelte";
 
   let {
     model,
-    analysis,
-    tEnd,
-    tolerance = 1e-6,
-    backend,
-    showDerived = false,
-    selectedKeys = undefined,
-    normalizedKeys = undefined,
-    nTimePoints,
-    lineDisplay,
+    modelVersion,
+    entry,
+    view,
+    runner,
   }: {
     model: ModelBuilderBase;
-    analysis: ParameterScanAnalysis;
-    tEnd: number;
-    tolerance?: number;
-    backend: Backend;
-    showDerived?: boolean;
-    selectedKeys?: string[];
-    normalizedKeys?: string[];
-    nTimePoints: number;
-    lineDisplay: "current" | "last" | "first";
+    modelVersion: number;
+    entry: ParameterScanEntry;
+    view: ViewSettings;
+    runner: AnalysisRunner;
   } = $props();
 
-  type ScanResult = {
-    paramValues: number[];
-    labels: string[];
-    keys: string[];
-    datasets: { label: string; data: number[] }[];
+  type ScanState = {
+    axis: number[];
+    variables: string[];
+    derived: string[];
+    points: (ScanPoint | undefined)[];
   };
 
-  let err: SimulationError | undefined = $state(undefined);
-  let scanResult = $state<ScanResult>({
-    paramValues: [],
-    labels: [],
-    keys: [],
-    datasets: [],
+  let err = $state<RunError | undefined>(undefined);
+  let running = $state(false);
+  let scan = $state.raw<ScanState>({
+    axis: [],
+    variables: [],
+    derived: [],
+    points: [],
   });
 
-  // Batch tracking — plain (non-reactive) fields, safe to mutate in handlers
-  let activeScanId = 0;
-  // eslint-disable-next-line svelte/prefer-svelte-reactivity
-  const requestMap = new Map<string, { paramIdx: number; scanId: number }>();
+  let fresh: (() => void) | undefined;
 
-  let completedCount = $state(0);
-  let failedCount = $state(0);
-  let totalCount = $state(0);
+  rerunAnalysis({
+    runner: () => runner,
+    entry: () => entry,
+    modelVersion: () => modelVersion,
+    start: () => {
+      err = undefined;
+      running = true;
+      const { job, axis, variables, derived } = parameterScanJob(entry, model);
+      // The last scan stays up until this one has something to show
+      fresh = () => {
+        fresh = undefined;
+        scan = {
+          axis,
+          variables,
+          derived,
+          points: axis.map(() => undefined),
+        };
+      };
+      return {
+        job,
+        onPartial: ({ start, value }) => {
+          fresh?.();
+          const points = [...scan.points];
+          points.splice(start, value.length, ...value);
+          scan = { ...scan, points };
+        },
+        onResult: () => {
+          fresh?.();
+          running = false;
+        },
+      };
+    },
+    onError: (e) => {
+      fresh?.();
+      err = e;
+      running = false;
+    },
+  });
 
-  export function runScan(currentModel: ModelBuilderBase) {
-    err = undefined;
-
-    if (!currentModel.parameters.has(analysis.parameter)) {
-      throw new Error(
-        `Parameter "${analysis.parameter}" does not exist in the model. Available parameters: ${[...currentModel.parameters.keys()].join(", ")}`,
-      );
-    }
-
-    activeScanId++;
-    const scanId = activeScanId;
-    const paramValues = linspace(analysis.min, analysis.max, analysis.steps);
-    const varKeys = [...currentModel.variables.keys()];
-    const order = [
-      ...model.sortDependencies(),
-      ...model.sortReadoutDependencies(),
-    ];
-    const allDerivedKeys = showDerived ? order : [];
-    const derivedSelection =
-      showDerived && selectedKeys
-        ? allDerivedKeys.filter((k) => selectedKeys.includes(k))
-        : undefined;
-    const activeDerivedKeys = derivedSelection ?? allDerivedKeys;
-
-    const allKeys = [...varKeys, ...activeDerivedKeys];
-    const displayNames = currentModel.getDisplayNames();
-    const allLabels = allKeys.map((k) => displayNames.get(k) ?? k);
-
-    // Zero out results immediately so the chart reflects the new scan
-    scanResult = {
-      paramValues,
-      labels: allLabels,
-      keys: allKeys,
-      datasets: allLabels.map((label) => ({
-        label,
-        data: new Array(analysis.steps).fill(NaN),
-      })),
-    };
-    completedCount = 0;
-    failedCount = 0;
-    totalCount = analysis.steps;
-
-    paramValues.forEach((paramValue, idx) => {
-      const requestId = WorkerManager.generateRequestId();
-      requestMap.set(requestId, { paramIdx: idx, scanId });
-
-      const clonedModel = currentModel.clone();
-      clonedModel.updateParameter(analysis.parameter, {
-        ...clonedModel.parameters.get(analysis.parameter),
-        value: paramValue,
-      });
-      const req = backend.buildRequest(clonedModel, { derivedSelection });
-      backend.getPool().postMessage({
-        ...req,
-        initialValues: clonedModel.resolveInitialValues(),
-        rhsNames: clonedModel.getNames(),
-        allDerivedNames: order,
-        selectDerivedNames: derivedSelection ?? order,
-        tEnd: tEnd,
-        requestId,
-        calculateDerived: showDerived,
-        nTimePoints: nTimePoints,
-      });
-    });
-  }
-
-  function handleResults(data: SimulationResult) {
-    if (!data.requestId) return;
-    const entry = requestMap.get(data.requestId);
-    if (!entry) return;
-    requestMap.delete(data.requestId);
-
-    if (entry.scanId !== activeScanId) return; // stale batch
-
-    if (data.err !== undefined) {
-      err = data.err;
-      return;
-    }
-
-    // Last time point = steady-state approximation; update this param index immediately
-    const lastValues: number[] = data.values[data.values.length - 1];
-    const prevValues: number[] = data.values[data.values.length - 2];
-    const nVars = model.variables.size;
-    // Convergence check uses only state variables (not derived)
-    const norm2 = Math.sqrt(
-      lastValues
-        .slice(0, nVars)
-        .reduce((sum, v, i) => sum + (v - prevValues[i]) ** 2, 0),
-    );
-    const converged = norm2 < tolerance;
-    const resultValues = converged ? lastValues : lastValues.map(() => NaN);
-    if (!converged) {
-      failedCount++;
-      console.log(
-        "RequestId",
-        data.requestId,
-        "didn't converge with norm of",
-        norm2,
-      );
-      console.log(prevValues);
-      console.log(lastValues);
-    }
-
-    scanResult.datasets.forEach((dataset, varIdx) => {
-      dataset.data[entry.paramIdx] = resultValues[varIdx];
-    });
-    completedCount++;
-  }
-
-  function normalizeToMax(data: number[]): number[] {
-    const max = Math.max(...data);
-    if (max === 0 || !isFinite(max)) return data;
-    return data.map((v) => v / max);
-  }
+  let completedCount = $derived(scan.points.filter((p) => p).length);
+  let failedCount = $derived(
+    scan.points.filter((p) => p?.status === "failed").length,
+  );
 
   let lineData = $derived.by(() => {
-    if (!scanResult) return { labels: [], datasets: [] };
-    const visible = (key: string) =>
-      !selectedKeys || selectedKeys.includes(key);
-    return {
-      labels: scanResult.paramValues as number[],
-      datasets: scanResult.keys
-        .map((key, i) => ({ key, dataset: scanResult.datasets[i] }))
-        .filter(({ key }) => visible(key))
-        .map(({ key, dataset }) => ({
-          label: normalizedKeys?.includes(key)
-            ? `Norm(${dataset.label})`
-            : dataset.label,
-          data: normalizedKeys?.includes(key)
-            ? normalizeToMax(dataset.data)
-            : dataset.data,
-        })),
+    const names = [...scan.variables, ...scan.derived];
+    const column = (name: string) => {
+      const j = names.indexOf(name);
+      return scan.points.map((p) => p?.values[j] ?? NaN);
     };
-  });
-
-  $effect(() => {
-    const unsub = backend.getPool().onMessage(handleResults);
-    return unsub;
-  });
-
-  onMount(() => {
-    runScan(model);
+    return {
+      labels: scan.axis,
+      datasets: lineDatasets(
+        column,
+        scan.variables,
+        scan.derived,
+        view,
+        model.getDisplayNames(),
+      ),
+    };
   });
 </script>
 
 <div id="chart">
   {#if err}
     <SimErrDisplay err={err} />
-  {:else}
-    {#if completedCount < totalCount || failedCount > 0}
+  {/if}
+  {#if !err || completedCount > 0}
+    {#if running || completedCount < scan.axis.length || failedCount > 0}
       <div class="loading-container">
-        {#if completedCount < totalCount}
+        {#if running}
           <div class="spinner"></div>
         {/if}
         <span class="counter">
-          {completedCount} / {totalCount} finished
+          {completedCount} / {scan.axis.length} finished
           {#if failedCount > 0}
-            &nbsp;&middot;&nbsp;<span class="failed"
-              >{failedCount} did not converge</span
-            >
+            &nbsp;&middot;&nbsp;<span class="failed">
+              {failedCount} did not converge
+            </span>
           {/if}
         </span>
       </div>
@@ -232,11 +137,13 @@
     <LineChart
       data={lineData}
       loading={false}
-      xMin={analysis.min}
-      yMax={analysis.yMax}
-      xLabel={analysis.parameter}
+      xMin={view.xMin ?? entry.min}
+      xMax={view.xMax}
+      yMin={view.yMin}
+      yMax={view.yMax}
+      xLabel={entry.parameter}
       yLabel="Steady-state value"
-      lineDisplay={lineDisplay}
+      lineDisplay={view.lineDisplay ?? "current"}
     />
   {/if}
 </div>
