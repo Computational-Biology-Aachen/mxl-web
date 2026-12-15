@@ -953,7 +953,7 @@
   const OUTLIER_MAD_EPSILON = 1e-9;
 
   function medianOf(sorted: number[]): number {
-    const values = [...sorted].sort((a, b) => a - b);
+    const values = sorted.toSorted((a, b) => a - b);
     const mid = Math.floor(values.length / 2);
     return values.length % 2 === 0
       ? (values[mid - 1] + values[mid]) / 2
@@ -1497,12 +1497,16 @@
         disabled={mode === "single" ? !fittedValues : !ensembleAnyProgress}
         onclick={mode === "single"
           ? applyFittedParameters
-          : applyEnsembleFittedParameters}>Apply fitted parameters</Button
+          : applyEnsembleFittedParameters}
       >
+        Apply fitted parameters
+      </Button>
       <Button
         popovertarget={popovertarget}
-        popovertargetaction="hide">Close</Button
+        popovertargetaction="hide"
       >
+        Close
+      </Button>
     </div>
   </Row>
 
@@ -1535,9 +1539,9 @@
                 aria-label="Fit backend"
               >
                 <option value="lm">Levenberg-Marquardt</option>
-                <option value="lm-jacobian"
-                  >Levenberg-Marquardt (analytic Jacobian)</option
-                >
+                <option value="lm-jacobian">
+                  Levenberg-Marquardt (analytic Jacobian)
+                </option>
                 <option value="adjoint">Adjoint</option>
               </select>
             </td>
@@ -1606,8 +1610,9 @@
                   class="time-link"
                   onclick={() =>
                     (ensembleSeed = Math.floor(Math.random() * 2 ** 31))}
-                  >re-roll</button
                 >
+                  re-roll
+                </button>
               </td>
             </tr>
             <tr>
@@ -1679,22 +1684,26 @@
                     <button
                       type="button"
                       class="time-link"
-                      onclick={() => (timeColumn = header)}>use as time</button
+                      onclick={() => (timeColumn = header)}
                     >
+                      use as time
+                    </button>
                   {/if}
                 </td>
               </tr>
             {/each}
           </tbody>
         </table>
-        <span class="file-info"
-          >{csv.rowCount} rows, {csv.headers.length} columns</span
-        >
+        <span class="file-info">
+          {csv.rowCount} rows, {csv.headers.length} columns
+        </span>
       {:else}
         <Button
           variant="secondary"
-          onclick={() => fileInput?.click()}>Upload data (csv)</Button
+          onclick={() => fileInput?.click()}
         >
+          Upload data (csv)
+        </Button>
       {/if}
     </div>
   </div>
@@ -1766,13 +1775,13 @@
                   })}
               />
             </td>
-            <td
-              ><span class="fitted-value"
-                >{row.fit && fittedValues
+            <td>
+              <span class="fitted-value">
+                {row.fit && fittedValues
                   ? fittedValues[row.id]?.toExponential(2)
-                  : "—"}</span
-              ></td
-            >
+                  : "—"}
+              </span>
+            </td>
           {:else}
             {@const distribution =
               row.distribution ?? defaultDistributionFor(row.id)}
@@ -1797,11 +1806,9 @@
                   <option value="logUniform">Log-uniform</option>
                 </select>
                 {#if distribution.family === "normal" || distribution.family === "logNormal"}
-                  <span class="dist-field-label"
-                    >{distribution.family === "logNormal"
-                      ? "median"
-                      : "mean"}</span
-                  >
+                  <span class="dist-field-label">
+                    {distribution.family === "logNormal" ? "median" : "mean"}
+                  </span>
                   <input
                     type="number"
                     step={magnitudeStep(distribution.mean)}
@@ -1918,23 +1925,28 @@
         <button
           type="button"
           class="run-button"
-          onclick={runFit}>Run fit</button
+          onclick={runFit}
         >
+          Run fit
+        </button>
       {:else}
         <button
           type="button"
           class="cancel-button"
-          onclick={cancelFit}>Stop</button
+          onclick={cancelFit}
         >
+          Stop
+        </button>
       {/if}
       {#if stageCount > 1 && (running || fitComplete)}
-        <span class="progress-info">stage {stageIndex + 1} of {stageCount}</span
-        >
+        <span class="progress-info">
+          stage {stageIndex + 1} of {stageCount}
+        </span>
       {/if}
       {#if residualNorm !== null}
-        <span class="progress-info"
-          >evals: {nfev} · residual norm: {residualNorm.toExponential(3)}</span
-        >
+        <span class="progress-info">
+          evals: {nfev} · residual norm: {residualNorm.toExponential(3)}
+        </span>
       {/if}
     </div>
     {#if targetMissed}
@@ -1993,20 +2005,24 @@
         <button
           type="button"
           class="run-button"
-          onclick={runEnsembleFit}>Run ensemble fit</button
+          onclick={runEnsembleFit}
         >
+          Run ensemble fit
+        </button>
       {:else}
         <button
           type="button"
           class="cancel-button"
-          onclick={cancelEnsembleFit}>Stop</button
+          onclick={cancelEnsembleFit}
         >
+          Stop
+        </button>
       {/if}
       {#if members.length > 0}
-        <span class="progress-info"
-          >evals: {ensembleNfev} · {ensembleDoneCount}/{members.length}
-          members completed</span
-        >
+        <span class="progress-info">
+          evals: {ensembleNfev} · {ensembleDoneCount}/{members.length}
+          members completed
+        </span>
       {/if}
     </div>
     {#if members.length > 0}
