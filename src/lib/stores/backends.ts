@@ -10,6 +10,8 @@ import {
   type SimulationBackend,
 } from "@computational-biology-aachen/mxlweb-core/workers";
 
+import { createPagePoolOf } from "../pagePool";
+
 import wasmWorkerUrlString from "@computational-biology-aachen/mxlweb-core/backends/wasm/wasmWorker.ts?worker&url";
 
 // Must run before the first worker is created: every worker is handed this
@@ -46,11 +48,16 @@ export function createWasmPool(size: number): WorkerPool {
 
 /**
  * A page's analysis pool (see `analysisRunner.ts`): the dashboards' runs on
- * the C op-tree executor, at most four workers.
+ * the C op-tree executor, at most four workers. A crashed worker is replaced.
  */
 export function createPagePool(): AnalysisPool {
   const size = Math.min(navigator.hardwareConcurrency || 2, 4);
-  return createAnalysisPool(createWasmPool(size));
+  return createPagePoolOf(size, (onCrash) => {
+    const workers = createWasmPool(1);
+    const pool = createAnalysisPool(workers); // its handler rejects the call first
+    workers.onError(onCrash);
+    return pool;
+  });
 }
 
 export type Backend = SimulationBackend;
