@@ -139,6 +139,33 @@ describe("analysisRunner", () => {
     expect(slow.results).toEqual([]);
   });
 
+  it("a timeout drops the interrupted runs' queued calls and timers", async () => {
+    const { pools, createPool } = fakePools(); // two workers
+    const runner = createAnalysisRunner(createPool);
+    const killer = recorder();
+    const victim = recorder();
+    const twoCalls: Job<string> = {
+      run: async (ctx) =>
+        (await Promise.all(["v1", "v2"].map((t) => job(t).run(ctx)))).join(),
+    };
+    runner.run(0, job("killer"), killer.handlers(8));
+    runner.run(1, twoCalls, victim.handlers(10)); // v2 waits for a worker
+    expect(pools[0].calls.map((c) => c.tag)).toEqual(["killer", "v1"]);
+    await vi.advanceTimersByTimeAsync(8000);
+    expect(killer.errors).toEqual([TIMEOUT_ERROR]);
+    // once each: the resubmitted run's calls only
+    expect(pools[1].calls.map((c) => c.tag)).toEqual(["v1", "v2"]);
+    // the interrupted run's timer would fire here
+    await vi.advanceTimersByTimeAsync(9000);
+    expect(pools).toHaveLength(2);
+    expect(pools[1].terminated).toBe(false);
+    pools[1].calls[0].resolve("a");
+    pools[1].calls[1].resolve("b");
+    await tick();
+    expect(victim.results).toEqual(["a,b"]);
+    expect(victim.errors).toEqual([]);
+  });
+
   it("a second interrupting timeout errors the resubmitted run", async () => {
     const { pools, createPool } = fakePools();
     const runner = createAnalysisRunner(createPool);

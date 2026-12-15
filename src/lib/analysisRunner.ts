@@ -113,6 +113,8 @@ export function createAnalysisRunner(
   let disposed = false;
   let queue: Call[] = [];
   let running = 0;
+  /** The attempts with calls on the current pool. */
+  const onPool = new Set<Attempt>();
 
   const currentPool = () => (pool ??= createPool());
 
@@ -137,13 +139,14 @@ export function createAnalysisRunner(
     const postedIn = generation;
     running++;
     if (attempt.active++ === 0) {
+      onPool.add(attempt);
       attempt.activeSince = performance.now();
       attempt.timer = setTimeout(() => timeOut(attempt), attempt.msLeft);
     }
     void post(currentPool()).then((handOver) => {
       if (postedIn === generation) running--;
-      else attempt.killed = true;
       if (--attempt.active === 0) {
+        if (postedIn === generation) onPool.delete(attempt);
         clearTimeout(attempt.timer);
         attempt.msLeft -= performance.now() - attempt.activeSince;
       }
@@ -173,7 +176,13 @@ export function createAnalysisRunner(
   const timeOut = (attempt: Attempt) => {
     if (disposed) return;
     const report = isLive(attempt);
-    attempt.killed = true;
+    // Every run with a call on this pool dies with it, its queued calls too:
+    // none of them may go to the new pool, which gets the resubmitted run
+    for (const a of onPool) {
+      a.killed = true;
+      clearTimeout(a.timer);
+    }
+    onPool.clear();
     const old = pool;
     pool = null;
     generation++;
