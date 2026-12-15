@@ -4,11 +4,13 @@ import {
   heatmapPoints,
   outcomeHeatmapJob,
   parameterScanJob,
+  runSteadyStateSweep,
   timeCourseJob,
   type OutcomeHeatmapEntry,
   type ParameterScanEntry,
 } from "../src/lib/analyses";
 import { initModel as ebenhoeh2014 } from "../src/routes/models/ebenhoeh2014/model";
+import { initModel as fvcb1980 } from "../src/routes/models/fvcb1980/model";
 import { initModel as lotkaVolterra } from "../src/routes/models/lotka-volterra/model";
 import { initModel as tripartitePh } from "../src/routes/models/tripartite-ph/model";
 import { initModel as ude } from "../src/routes/showcase/ude/model";
@@ -139,4 +141,26 @@ it("a model with an NN block runs with its weights bound", async () => {
     expect(frame[name].every(Number.isFinite), name).toBe(true);
   }
   expect(model.nnWeights.size).toBe(weights); // the live model is untouched
+});
+
+it("a steady-state sweep evaluates every assignment along its axis", async () => {
+  const model = fvcb1980();
+  const entry = {
+    kind: "steadyState",
+    id: 0,
+    parameter: "Ci",
+    min: 100,
+    max: 1000,
+    steps: 4,
+  } as const;
+  const { axis, outputs, columns } = await runSteadyStateSweep(entry, model);
+  expect(axis).toEqual([100, 400, 700, 1000]);
+  const all = new Function(
+    `return (${model.buildJsDerived().allDerived})`,
+  )() as (t: number, y: number[], p: number[]) => number[];
+  axis.forEach((value, i) => {
+    model.updateParameter("Ci", { ...model.parameters.get("Ci")!, value });
+    const want = all(0, [], model.resolveParameters());
+    expect(outputs.map((n) => columns[n][i])).toEqual(want);
+  });
 });

@@ -6,7 +6,10 @@
  * Every entry kind lowers to (a part of) an mxlweb-core `Validation`, run by
  * `runValidation` on the page's analysis pool (see `analysisRunner.ts`).
  */
-import type { ModelBuilderBase } from "@computational-biology-aachen/mxlweb-core";
+import type {
+  ModelBuilderBase,
+  SteadyStateModelBuilder,
+} from "@computational-biology-aachen/mxlweb-core";
 import {
   runValidation,
   type Executor,
@@ -117,28 +120,22 @@ export type Analysis<E extends AnalysisEntry = AnalysisEntry> = {
 };
 export type Analyses = Analysis[];
 
-// Steady-state (algebraic) models have their own analysis: a closed-form sweep
-// of one parameter axis. No solver, no time — kept out of the `Analysis` union
-// since `AnalysesDashboard` never handles it.
-export type SteadyStateAnalysis = {
-  type: "steadyState";
+/**
+ * Steady-state (algebraic) models: a sweep of one parameter axis, evaluated
+ * by `runValidation` on the `SteadyStateModelBuilder` (no solver, no pool).
+ */
+export type SteadyStateEntry = {
+  kind: "steadyState";
   id: number;
-  idx: number;
-  title: string;
-  span: number;
   parameter: string;
   min: number;
   max: number;
   steps: number;
-  xMin: number | undefined;
-  xMax: number | undefined;
-  yMin: number | undefined;
-  yMax: number | undefined;
-  selectedKeys?: string[];
-  normalizedKeys?: string[];
-  lineDisplay: "current" | "last" | "first";
 };
-
+export type SteadyStateAnalysis = {
+  entry: SteadyStateEntry;
+  view: ViewSettings;
+};
 export type SteadyStateAnalyses = SteadyStateAnalysis[];
 
 /** Points per `runValidation` call of a scan, so charts fill as they go. */
@@ -266,6 +263,23 @@ export function outcomeHeatmapSpec(
         x: points.map((_, i) => i),
         columns: [],
         simulate: { kind: "timeCourse", tEval: [entry.tEnd] },
+        allowFailure: true,
+      },
+    },
+  });
+}
+
+export function steadyStateSpec(
+  entry: SteadyStateEntry,
+  values: number[],
+): Validation {
+  return spec({
+    scans: {
+      [SCAN]: {
+        over: { [entry.parameter]: values },
+        x: values.map((_, i) => i),
+        columns: [],
+        simulate: { kind: "steadyState" },
         allowFailure: true,
       },
     },
@@ -405,3 +419,40 @@ export function outcomeHeatmapJob(
     },
   );
 }
+
+/** A sweep's outputs (the model's assignments), one column each. */
+export type SteadyStateSweep = {
+  axis: number[];
+  outputs: string[];
+  columns: Record<string, number[]>;
+};
+
+/** Evaluates a steady-state model's assignments over the sweep axis. */
+export async function runSteadyStateSweep(
+  entry: SteadyStateEntry,
+  model: SteadyStateModelBuilder,
+): Promise<SteadyStateSweep> {
+  checkParameter(model, entry.parameter);
+  const axis = linspace(entry.min, entry.max, entry.steps);
+  const outputs = model.sortDependencies();
+  const result = await runValidation(
+    steadyStateSpec(entry, axis),
+    model,
+    NO_EXECUTOR,
+  );
+  const frames = axis.map((_, i) => frameOf(result, scanPoint(i), outputs));
+  return {
+    axis,
+    outputs,
+    columns: Object.fromEntries(
+      outputs.map((n) => [n, frames.map((f) => f[n][0])]),
+    ),
+  };
+}
+
+/** A steady-state model is evaluated without integrating. */
+const NO_EXECUTOR: Executor = {
+  run() {
+    throw new Error("A steady-state model doesn't integrate");
+  },
+};

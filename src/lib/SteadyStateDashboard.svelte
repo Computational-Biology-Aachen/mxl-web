@@ -47,10 +47,14 @@
     // eslint-disable-next-line svelte/prefer-svelte-reactivity
     const map = new Map<number, SteadyStateAnalysis>();
     for (const analysis of analyses) {
-      map.set(analysis.id, analysis);
+      map.set(analysis.entry.id, analysis);
     }
     return map;
   });
+
+  let boxes = $derived(
+    analyses.map(({ entry, view }) => ({ ...view, id: entry.id })),
+  );
 
   let parSliders = $derived.by(() => {
     return model.parameters
@@ -118,20 +122,20 @@
   async function handleAdd(box: Box) {
     const firstParam = model.parameters.keys().next().value ?? "";
     const newSweep: SteadyStateAnalysis = {
-      type: "steadyState",
-      id: box.id,
-      idx: analyses.length,
-      title: "Sweep",
-      span: box.span,
-      parameter: firstParam,
-      min: 0,
-      max: 10,
-      steps: 100,
-      xMin: undefined,
-      xMax: undefined,
-      yMin: undefined,
-      yMax: undefined,
-      lineDisplay: "current",
+      entry: {
+        kind: "steadyState",
+        id: box.id,
+        parameter: firstParam,
+        min: 0,
+        max: 10,
+        steps: 100,
+      },
+      view: {
+        title: "Sweep",
+        idx: analyses.length,
+        span: box.span,
+        lineDisplay: "current",
+      },
     };
     analyses = [...analyses, newSweep];
     await tick();
@@ -149,16 +153,22 @@
       <a
         class="light"
         style="font-size: var(--text-sm);"
-        href={resolve("/models")}>Models</a
+        href={resolve("/models")}
       >
+        Models
+      </a>
       <span
         class="light"
-        style="font-size: var(--text-sm);">/</span
+        style="font-size: var(--text-sm);"
       >
+        /
+      </span>
       <span
         class="bold"
-        style="font-size: var(--text-sm);">{name}</span
+        style="font-size: var(--text-sm);"
       >
+        {name}
+      </span>
     </Pair>
     <Pair justify="end">
       <ButtonMenu label="Save">
@@ -227,10 +237,10 @@
   </Pair>
 
   <DynBoxRow
-    items={analyses}
+    items={boxes}
     onAdd={handleAdd}
     onRemove={(box) => {
-      analyses = analyses.filter((a) => a.id !== box.id);
+      analyses = analyses.filter((a) => a.entry.id !== box.id);
     }}
   >
     {#snippet children({ box })}
@@ -238,8 +248,8 @@
       {#if analysis}
         <SteadyStateSweep
           model={model}
-          analysis={analysis}
-          lineDisplay={analysis.lineDisplay}
+          entry={analysis.entry}
+          view={analysis.view}
         />
       {/if}
     {/snippet}
@@ -262,20 +272,21 @@
   />
 </Popover>
 
-{#each analyses as analysis (analysis.id)}
+{#each analyses as analysis (analysis.entry.id)}
+  {@const id = analysis.entry.id}
   <Popover
     size="sm"
-    popovertarget={`analysis-editor-${analysis.id}`}
+    popovertarget={`analysis-editor-${id}`}
     label="Analysis settings"
-    bind:el={analysisEditorEls[analysis.id]}
+    bind:el={analysisEditorEls[id]}
   >
     <SteadyStateSweepEditor
       parent={analysis}
       model={model}
       onSave={(updated) => {
-        analyses = analyses.map((a) => (a.id === analysis.id ? updated : a));
+        analyses = analyses.map((a) => (a.entry.id === id ? updated : a));
       }}
-      popovertarget={`analysis-editor-${analysis.id}`}
+      popovertarget={`analysis-editor-${id}`}
     />
   </Popover>
 {/each}

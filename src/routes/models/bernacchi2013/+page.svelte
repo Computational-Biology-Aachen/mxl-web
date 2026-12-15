@@ -20,21 +20,22 @@
 
   let analyses: SteadyStateAnalyses = $state([
     {
-      type: "steadyState" as const,
-      id: 0,
-      idx: 0,
-      title: "Assimilation vs Ci",
-      span: 3,
-      parameter: "Ci",
-      min: 0,
-      max: 1000,
-      steps: 100,
-      xMin: undefined,
-      xMax: undefined,
-      yMin: undefined,
-      yMax: 60,
-      selectedKeys: ["an", "rubisco", "rubp", "tpu"],
-      lineDisplay: "current",
+      entry: {
+        kind: "steadyState",
+        id: 0,
+        parameter: "Ci",
+        min: 0,
+        max: 1000,
+        steps: 100,
+      },
+      view: {
+        title: "Assimilation vs Ci",
+        idx: 0,
+        span: 3,
+        yMax: 60,
+        selectedKeys: ["an", "rubisco", "rubp", "tpu"],
+        lineDisplay: "current",
+      },
     },
   ]);
 </script>

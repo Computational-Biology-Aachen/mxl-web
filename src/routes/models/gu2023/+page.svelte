@@ -6,21 +6,21 @@
 
   let analyses: SteadyStateAnalyses = $state([
     {
-      type: "steadyState" as const,
-      id: 0,
-      idx: 0,
-      title: "h_cyt vs q",
-      span: 3,
-      parameter: "q",
-      min: 0,
-      max: 1,
-      steps: 100,
-      xMin: undefined,
-      xMax: undefined,
-      yMin: undefined,
-      yMax: undefined,
-      selectedKeys: ["h_cyt"],
-      lineDisplay: "current",
+      entry: {
+        kind: "steadyState",
+        id: 0,
+        parameter: "q",
+        min: 0,
+        max: 1,
+        steps: 100,
+      },
+      view: {
+        title: "h_cyt vs q",
+        idx: 0,
+        span: 3,
+        selectedKeys: ["h_cyt"],
+        lineDisplay: "current",
+      },
     },
   ]);
 </script>

@@ -1,115 +1,93 @@
 <!--
  @component
- Steady-state sweep: evaluate a model's algebraic outputs across a range of one
- parameter axis. Pure closed-form evaluation — no solver, no worker.
+ Steady-state sweep: a model's algebraic outputs across a range of one
+ parameter axis. Closed-form evaluation by the analysis engine, without a
+ solver or worker. Re-runs when its entry or the model changes; view settings
+ only re-draw.
 -->
 
 <script lang="ts">
-  import type { SteadyStateAnalysis } from "#lib";
   import { LineChart } from "@computational-biology-aachen/design";
-  import type { ModelBuilderBase } from "@computational-biology-aachen/mxlweb-core";
-  import { linspace } from "./utils";
+  import type { SteadyStateModelBuilder } from "@computational-biology-aachen/mxlweb-core";
+  import {
+    runSteadyStateSweep,
+    type SteadyStateEntry,
+    type SteadyStateSweep,
+    type ViewSettings,
+  } from "./analyses";
+  import { errorOf } from "./analysisRunner";
+  import { lineDatasets } from "./chartData";
 
   let {
     model,
-    analysis,
-    lineDisplay,
+    entry,
+    view,
   }: {
-    model: ModelBuilderBase;
-    analysis: SteadyStateAnalysis;
-    lineDisplay: "current" | "last" | "first";
+    model: SteadyStateModelBuilder;
+    entry: SteadyStateEntry;
+    view: ViewSettings;
   } = $props();
 
-  function normalizeToMax(data: number[]): number[] {
-    const max = Math.max(...data);
-    if (max === 0 || !isFinite(max)) return data;
-    return data.map((v) => v / max);
-  }
-
-  type EvalFn = (time: number, variables: number[], pars: number[]) => number[];
-
-  let result = $derived.by(() => {
-    if (!model.parameters.has(analysis.parameter)) {
-      return {
-        err: `Parameter "${analysis.parameter}" does not exist in the model. Available parameters: ${[...model.parameters.keys()].join(", ")}`,
-        axisValues: [] as number[],
-        keys: [] as string[],
-        labels: [] as string[],
-        data: [] as number[][],
-      };
-    }
-    try {
-      const { allDerived } = model.buildJsDerived();
-      const fn = new Function(`return ${allDerived}`)() as EvalFn;
-
-      const parNames = model.getParameterNames();
-      const axisIdx = parNames.indexOf(analysis.parameter);
-      const basePars = model.resolveParameters();
-      const keys = model.sortDependencies();
-      const displayNames = model.getDisplayNames();
-      const labels = keys.map((k) => displayNames.get(k) ?? k);
-
-      const axisValues = linspace(analysis.min, analysis.max, analysis.steps);
-      const rows = axisValues.map((x) => {
-        const pars = basePars.slice();
-        pars[axisIdx] = x;
-        return fn(0, [], pars);
-      });
-      const data = keys.map((_, i) => rows.map((row) => row[i]));
-      return { err: undefined, axisValues, keys, labels, data };
-    } catch (e) {
-      return {
-        err: e instanceof Error ? e.message : "Failed to evaluate model",
-        axisValues: [] as number[],
-        keys: [] as string[],
-        labels: [] as string[],
-        data: [] as number[][],
-      };
-    }
+  let err = $state<string | undefined>(undefined);
+  let sweep = $state.raw<SteadyStateSweep>({
+    axis: [],
+    outputs: [],
+    columns: {},
   });
 
-  let lineData = $derived.by(() => {
-    const visible = (key: string) =>
-      !analysis.selectedKeys || analysis.selectedKeys.includes(key);
-    return {
-      labels: result.axisValues,
-      datasets: result.keys
-        .map((key, i) => ({
-          key,
-          label: result.labels[i],
-          data: result.data[i],
-        }))
-        .filter(({ key }) => visible(key))
-        .map(({ key, label, data }) => ({
-          label: analysis.normalizedKeys?.includes(key)
-            ? `Norm(${label})`
-            : label,
-          data: analysis.normalizedKeys?.includes(key)
-            ? normalizeToMax(data)
-            : data,
-        })),
+  let entryKey = $derived(JSON.stringify(entry));
+
+  $effect(() => {
+    let stale = false;
+    // The copy reads the whole model, so every edit and slider step re-runs
+    runSteadyStateSweep(
+      JSON.parse(entryKey) as SteadyStateEntry,
+      model.clone(),
+    ).then(
+      (result) => {
+        if (stale) return;
+        sweep = result;
+        err = undefined;
+      },
+      (e: unknown) => {
+        if (!stale) err = errorOf(e).message;
+      },
+    );
+    return () => {
+      stale = true;
     };
   });
 
+  let lineData = $derived({
+    labels: sweep.axis,
+    datasets: lineDatasets(
+      (name) => sweep.columns[name],
+      sweep.outputs,
+      [],
+      view,
+      model.getDisplayNames(),
+    ),
+  });
+
   let axisLabel = $derived(
-    model.getDisplayNames().get(analysis.parameter) ?? analysis.parameter,
+    model.getDisplayNames().get(entry.parameter) ?? entry.parameter,
   );
 </script>
 
 <div id="chart">
-  {#if result.err}
-    <p class="error">{result.err}</p>
+  {#if err}
+    <p class="error">{err}</p>
   {:else}
     <LineChart
       data={lineData}
       loading={false}
-      xMin={analysis.xMin}
-      xMax={analysis.xMax}
-      yMin={analysis.yMin}
-      yMax={analysis.yMax}
+      xMin={view.xMin}
+      xMax={view.xMax}
+      yMin={view.yMin}
+      yMax={view.yMax}
       xLabel={axisLabel}
       yLabel="Output"
-      lineDisplay={lineDisplay}
+      lineDisplay={view.lineDisplay ?? "current"}
     />
   {/if}
 </div>

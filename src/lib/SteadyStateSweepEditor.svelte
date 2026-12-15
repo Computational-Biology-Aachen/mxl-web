@@ -28,22 +28,30 @@
   // Every editor is mounted at once (inside Popovers), so ids must be unique.
   const uid = $props.id();
 
-  let title = $derived(parent.title);
-  let parameter = $derived(parent.parameter);
-  let min = $derived(parent.min);
-  let max = $derived(parent.max);
-  let steps = $derived(parent.steps);
+  let title = $derived(parent.view.title);
+  let parameter = $derived(parent.entry.parameter);
+  let min = $derived(parent.entry.min);
+  let max = $derived(parent.entry.max);
+  let steps = $derived(parent.entry.steps);
   let varQuery = $state("");
 
-  let xMin: number = $derived(parent.xMin || 0);
-  let xMax: number = $derived(parent.xMax || 10);
-  let yMin: number = $derived(parent.yMin || 0);
-  let yMax: number = $derived(parent.yMax || 10);
-  let xMinAuto: boolean = $derived(untrack(() => parent.xMin) ? false : true);
-  let xMaxAuto: boolean = $derived(untrack(() => parent.xMax) ? false : true);
-  let yMinAuto: boolean = $derived(untrack(() => parent.yMin) ? false : true);
-  let yMaxAuto: boolean = $derived(untrack(() => parent.yMax) ? false : true);
-  let lineDisplay = $state(untrack(() => parent.lineDisplay));
+  let xMin: number = $derived(parent.view.xMin || 0);
+  let xMax: number = $derived(parent.view.xMax || 10);
+  let yMin: number = $derived(parent.view.yMin || 0);
+  let yMax: number = $derived(parent.view.yMax || 10);
+  let xMinAuto: boolean = $derived(
+    untrack(() => parent.view.xMin) ? false : true,
+  );
+  let xMaxAuto: boolean = $derived(
+    untrack(() => parent.view.xMax) ? false : true,
+  );
+  let yMinAuto: boolean = $derived(
+    untrack(() => parent.view.yMin) ? false : true,
+  );
+  let yMaxAuto: boolean = $derived(
+    untrack(() => parent.view.yMax) ? false : true,
+  );
+  let lineDisplay = $state(untrack(() => parent.view.lineDisplay ?? "current"));
 
   // Outputs are the model's assignments, in topological order.
   let allAvailableKeys = $derived(model.sortDependencies());
@@ -53,11 +61,11 @@
   );
 
   let selectedKeys = $state<string[] | undefined>(
-    untrack(() => parent.selectedKeys),
+    untrack(() => parent.view.selectedKeys),
   );
 
   let normalizedKeys = $state<string[]>(
-    untrack(() => parent.normalizedKeys ?? []),
+    untrack(() => parent.view.normalizedKeys ?? []),
   );
 
   function keyLabel(key: string): string {
@@ -103,23 +111,25 @@
   <Button
     onclick={() =>
       onSave({
-        ...parent,
-        title,
-        parameter,
-        min,
-        max,
-        steps,
-        xMin: xMinAuto ? undefined : xMin,
-        xMax: xMaxAuto ? undefined : xMax,
-        yMin: yMinAuto ? undefined : yMin,
-        yMax: yMaxAuto ? undefined : yMax,
-        selectedKeys,
-        normalizedKeys: normalizedKeys.length > 0 ? normalizedKeys : undefined,
-        lineDisplay,
+        entry: { ...parent.entry, parameter, min, max, steps },
+        view: {
+          ...parent.view,
+          title,
+          xMin: xMinAuto ? undefined : xMin,
+          xMax: xMaxAuto ? undefined : xMax,
+          yMin: yMinAuto ? undefined : yMin,
+          yMax: yMaxAuto ? undefined : yMax,
+          selectedKeys,
+          normalizedKeys:
+            normalizedKeys.length > 0 ? normalizedKeys : undefined,
+          lineDisplay,
+        },
       })}
     popovertarget={popovertarget}
-    popovertargetaction="hide">Save</Button
+    popovertargetaction="hide"
   >
+    Save
+  </Button>
 </Row>
 
 <InputText
@@ -135,9 +145,9 @@
     bind:value={parameter}
   >
     {#each parameterKeys as key (key)}
-      <option value={key}
-        >{model.parameters.get(key)?.displayName ?? key}</option
-      >
+      <option value={key}>
+        {model.parameters.get(key)?.displayName ?? key}
+      </option>
     {/each}
   </select>
 </div>

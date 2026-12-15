@@ -41,20 +41,20 @@
 
   let analyses: SteadyStateAnalyses = $state([
     {
-      type: "steadyState" as const,
-      id: 0,
-      idx: 0,
-      title: "Rate vs S",
-      span: 6,
-      parameter: "S",
-      min: 0,
-      max: 10,
-      steps: 100,
-      xMin: undefined,
-      xMax: undefined,
-      yMin: undefined,
-      yMax: undefined,
-      lineDisplay: "current",
+      entry: {
+        kind: "steadyState",
+        id: 0,
+        parameter: "S",
+        min: 0,
+        max: 10,
+        steps: 100,
+      },
+      view: {
+        title: "Rate vs S",
+        idx: 0,
+        span: 6,
+        lineDisplay: "current",
+      },
     },
   ]);
 </script>
