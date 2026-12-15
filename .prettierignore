@@ -11,3 +11,6 @@ bun.lockb
 
 # Agent tooling
 .claude/
+
+# Generated, see make_mxlpy_reference.py
+/tests/fixtures/*.json
