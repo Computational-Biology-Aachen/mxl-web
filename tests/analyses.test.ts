@@ -4,6 +4,7 @@ import {
   heatmapPoints,
   outcomeHeatmapJob,
   parameterScanJob,
+  parameterScanSpec,
   runSteadyStateSweep,
   timeCourseJob,
   type OutcomeHeatmapEntry,
@@ -40,7 +41,7 @@ describe("parameter scan", () => {
   it("the steady-state search agrees with the final value", async () => {
     const final = parameterScanJob(scan, ebenhoeh2014());
     const search = parameterScanJob(
-      { ...scan, mode: "steadyState", tolerance: 1e-8 },
+      { ...scan, mode: "steadyState", steadyStateTol: 1e-8 },
       ebenhoeh2014(),
     );
     const a = (await runJob(final.job, executor)).flat();
@@ -55,6 +56,17 @@ describe("parameter scan", () => {
       ),
     );
     expect(error).toBeLessThanOrEqual(1e-5);
+  });
+
+  it("the search has its own tolerance, by default the engine's", () => {
+    const search = { ...scan, mode: "steadyState" } as const;
+    const simulate = (e: ParameterScanEntry) =>
+      parameterScanSpec(e, [1]).scans!.scan.simulate;
+    expect(simulate(search)).toEqual({ kind: "steadyState" });
+    expect(simulate({ ...search, steadyStateTol: 1e-9 })).toEqual({
+      kind: "steadyState",
+      tol: 1e-9,
+    });
   });
 
   it("a point still moving at tEnd is NaN and failed", async () => {

@@ -60,11 +60,13 @@ export type ParameterScanEntry = EntryBase & {
   /**
    * `finalValue`: simulate to `tEnd` and keep a point iff its last step moved
    * less than `tolerance` (L2), else NaN. `steadyState`: the C steady-state
-   * search, with `tolerance` as its `tol`; a failed point is NaN.
+   * search at `steadyStateTol`; a failed point is NaN.
    */
   mode: "finalValue" | "steadyState";
   tEnd: number;
   tolerance: number;
+  /** The steady-state search's own tolerance; absent: the engine's default. */
+  steadyStateTol?: number;
 };
 
 export type PamEntry = EntryBase & {
@@ -223,7 +225,12 @@ export function parameterScanSpec(
 ): Validation {
   const simulate: Scan["simulate"] =
     entry.mode === "steadyState"
-      ? { kind: "steadyState", tol: entry.tolerance }
+      ? {
+          kind: "steadyState",
+          ...(entry.steadyStateTol === undefined
+            ? {}
+            : { tol: entry.steadyStateTol }),
+        }
       : {
           kind: "timeCourse",
           tEval: [

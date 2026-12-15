@@ -37,6 +37,10 @@
   let steps = $derived(parent.entry.steps);
   let timeoutInSeconds = $derived(parent.entry.timeoutInSeconds);
   let tolerance = $derived(parent.entry.tolerance);
+  let steadyStateTol: number = $derived(parent.entry.steadyStateTol ?? 1e-6);
+  let steadyStateTolAuto: boolean = $derived(
+    untrack(() => parent.entry.steadyStateTol) === undefined,
+  );
   let mode = $derived(parent.entry.mode);
   let varQuery = $state("");
 
@@ -133,6 +137,7 @@
           steps,
           mode,
           tolerance,
+          steadyStateTol: steadyStateTolAuto ? undefined : steadyStateTol,
           tEnd,
           timeoutInSeconds,
           method,
@@ -213,13 +218,21 @@
   label="Simulation timeout in seconds: "
   bind:value={timeoutInSeconds}
 />
-<InputNumber
-  id="scan-tolerance"
-  label={mode === "finalValue"
-    ? "Steady-state tolerance (L2): "
-    : "Steady-state tolerance: "}
-  bind:value={tolerance}
-/>
+{#if mode === "finalValue"}
+  <InputNumber
+    id="scan-tolerance"
+    label="Steady-state tolerance (L2): "
+    bind:value={tolerance}
+  />
+{:else}
+  <InputNumberOptional
+    id="{uid}-steady-state-tol"
+    valueLabel="Search tolerance: "
+    condLabel="Default?"
+    bind:value={steadyStateTol}
+    bind:condition={steadyStateTolAuto}
+  />
+{/if}
 
 <InputChoice
   id="{uid}-method"
