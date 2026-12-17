@@ -9,7 +9,7 @@ import {
   adjointTree,
   radau5Tolerances,
 } from "@computational-biology-aachen/mxlweb-core/analysis";
-import { snapshotOf, type SensitivityEntry } from "./analyses";
+import type { SensitivityEntry } from "./analyses";
 import type { Job } from "./analysisRunner";
 
 /** `runValidation`'s default tolerances (rtol = atol), which the other analyses run at. */
@@ -76,7 +76,7 @@ export function sensitivityJob(
 ): Job<Sensitivities> {
   const { output, time, method } = entry;
   const { parameters, initialValues } = sensitivityInputs(model);
-  const snapshot = snapshotOf(model);
+  const snapshot = model.clone();
   const outputs = [...snapshot.getNames(), ...snapshot.derivedNames()];
   if (!outputs.includes(output)) {
     throw new Error(

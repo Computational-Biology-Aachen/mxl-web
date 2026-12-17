@@ -188,20 +188,6 @@ function frameOf(
   );
 }
 
-/**
- * A copy of `model` for a run. The analysis engine binds `parameters` only, so
- * an NN block's weights and biases become ordinary parameters here (codegen
- * addresses them by name, after the parameters, either way).
- */
-export function snapshotOf<M extends ModelBuilderBase>(model: M): M {
-  const snapshot = model.clone() as M;
-  for (const [name, value] of snapshot.nnWeights) {
-    snapshot.parameters.set(name, { value });
-  }
-  snapshot.nnWeights.clear();
-  return snapshot;
-}
-
 const spec = (parts: Partial<Validation>): Validation => ({
   id: "dashboard",
   title: "",
@@ -354,7 +340,7 @@ export function timeCourseJob(
   entry: SimulationEntry | PamEntry,
   model: ModelBuilderBase,
 ): Job<TimeCourse> {
-  const snapshot = snapshotOf(model);
+  const snapshot = model.clone();
   const variables = snapshot.getNames();
   const derived = snapshot.derivedNames();
   const validation =
@@ -383,7 +369,7 @@ export function parameterScanJob(
   entry: ParameterScanEntry,
   model: ModelBuilderBase,
 ) {
-  const snapshot = snapshotOf(model);
+  const snapshot = model.clone();
   checkParameter(snapshot, entry.parameter);
   const variables = snapshot.getNames();
   const derived = snapshot.derivedNames();
@@ -433,7 +419,7 @@ export function outcomeHeatmapJob(
   model: ModelBuilderBase,
   outputs: string[],
 ) {
-  const snapshot = snapshotOf(model);
+  const snapshot = model.clone();
   return batchedJob(
     heatmapPoints(entry),
     SCAN_BATCH,
