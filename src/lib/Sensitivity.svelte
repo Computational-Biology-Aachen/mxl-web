@@ -102,10 +102,15 @@
     <p class="note">Computing sensitivities…</p>
   {:else}
     <p class="note">
-      Scaled sensitivities ∂ln y / ∂ln p of y = {label(shown.output)} at t = {shown.time},
-      where y = {Number(shown.y.toPrecision(4))}
+      {shown.scaled
+        ? "Scaled sensitivities ∂ln y / ∂ln p"
+        : "Sensitivities ∂y / ∂ln p"}
+      of y = {label(shown.output)} at t = {shown.time}, where y = {Number(
+        shown.y.toPrecision(4),
+      )}
       {#if !shown.scaled}
-        <br />y is below solver tolerance, so these are the unscaled ∂y / ∂ln p.
+        <br /><span class="unscaled">Below solver tolerance (unscaled):</span>
+        y is solver noise, so it isn't divided by.
       {/if}
     </p>
     <div
@@ -142,7 +147,7 @@
                 </tr>
               </thead>
               <tbody>
-                {#each group.rows as { name, value, scaled } (name)}
+                {#each group.rows as { name, value } (name)}
                   <tr>
                     <th
                       scope="row"
@@ -162,13 +167,8 @@
                     <td class="value">
                       {#if value === undefined}
                         <span class="undefined">undefined</span>
-                      {:else if scaled}
-                        {format(value)}
                       {:else}
                         {format(value)}
-                        <span class="unscaled">
-                          below solver tolerance (unscaled)
-                        </span>
                       {/if}
                     </td>
                   </tr>
@@ -266,14 +266,11 @@
 
   .undefined,
   .unscaled {
-    color: var(--color-text-muted);
     font-style: italic;
   }
 
-  .unscaled {
-    display: block;
-    font-size: var(--text-caption);
-    white-space: normal;
+  .undefined {
+    color: var(--color-text-muted);
   }
 
   /* The zero line runs down the middle of every row */

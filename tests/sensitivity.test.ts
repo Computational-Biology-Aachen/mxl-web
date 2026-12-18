@@ -28,6 +28,7 @@ import {
 } from "../src/lib/analyses";
 import {
   byMagnitude,
+  resolved,
   scaledSensitivity,
   sensitivityInputs,
   sensitivityJob,
@@ -134,40 +135,22 @@ describe("undefined and unscaled sensitivities", () => {
   const tol = { atol: 1e-8, rtol: 1e-6, scale: 1e-3 };
 
   it("at p = 0, or without a finite gradient", () => {
-    expect(scaledSensitivity(2, 3, 4, tol)).toEqual({
-      value: 1.5,
-      scaled: true,
-    });
-    expect(scaledSensitivity(0, 3, 4, tol)).toEqual({ value: 0, scaled: true });
-    expect(scaledSensitivity(2, 0, 4, tol)).toEqual({
-      value: undefined,
-      scaled: true,
-    });
-    expect(scaledSensitivity(Infinity, 3, 4, tol)).toEqual({
-      value: undefined,
-      scaled: true,
-    });
+    expect(scaledSensitivity(2, 3, 4, tol)).toBe(1.5);
+    expect(scaledSensitivity(0, 3, 4, tol)).toBe(0);
+    expect(scaledSensitivity(2, 0, 4, tol)).toBeUndefined();
+    expect(scaledSensitivity(Infinity, 3, 4, tol)).toBeUndefined();
   });
 
   it("unscaled where y is below the solver's tolerance", () => {
     // max(atol, rtol scale) = max(1e-8, 1e-9) = 1e-8
-    expect(scaledSensitivity(2, 3, 0, tol)).toEqual({
-      value: 6,
-      scaled: false,
-    });
-    expect(scaledSensitivity(2, 3, -1e-14, tol)).toEqual({
-      value: 6,
-      scaled: false,
-    });
+    expect(resolved(0, tol)).toBe(false);
+    expect(scaledSensitivity(2, 3, 0, tol)).toBe(6);
+    expect(scaledSensitivity(2, 3, -1e-14, tol)).toBe(6);
     // 1e-6 > 1e-8: well resolved
-    expect(scaledSensitivity(2, 3, 1e-6, tol)).toEqual({
-      value: 6e6,
-      scaled: true,
-    });
+    expect(resolved(1e-6, tol)).toBe(true);
+    expect(scaledSensitivity(2, 3, 1e-6, tol)).toBe(6e6);
     // rtol scale wins over atol: 1e-6 * 1e3 = 1e-3 >= 1e-6
-    expect(scaledSensitivity(2, 3, 1e-6, { ...tol, scale: 1e3 }).scaled).toBe(
-      false,
-    );
+    expect(resolved(1e-6, { ...tol, scale: 1e3 })).toBe(false);
   });
 
   it("of a run: a zero parameter alone, every entry of a zero output unscaled", async () => {
@@ -175,14 +158,10 @@ describe("undefined and unscaled sensitivities", () => {
     model.updateParameter("Delta", { value: 0 });
     const some = await run(entry({}), model);
     expect(some.scaled).toBe(true);
-    expect(some.parameters.at(-1)).toEqual({
-      name: "Delta",
-      value: undefined,
-      scaled: true,
-    });
+    expect(some.parameters.at(-1)).toEqual({ name: "Delta", value: undefined });
     expect(
-      [...some.parameters.slice(0, -1), ...some.initialValues].every(
-        (s) => s.scaled && Number.isFinite(s.value),
+      [...some.parameters.slice(0, -1), ...some.initialValues].every((s) =>
+        Number.isFinite(s.value),
       ),
     ).toBe(true);
 
@@ -195,20 +174,15 @@ describe("undefined and unscaled sensitivities", () => {
       group.filter((s) => s.value === undefined).map((s) => s.name),
     );
     expect(undefinedOnes).toEqual([["Delta"], ["Prey"]]);
-    expect(
-      [...none.parameters, ...none.initialValues].every((s) => !s.scaled),
-    ).toBe(true);
   });
 });
 
-it("sorts by magnitude, the unscaled ones after, the undefined ones last", () => {
+it("sorts by magnitude, the undefined ones last", () => {
   const of = (...values: (number | undefined)[]) =>
-    values.map((value, i) => ({ name: `p${i}`, value, scaled: i < 6 }));
+    values.map((value, i) => ({ name: `p${i}`, value }));
   expect(
-    byMagnitude(of(0.5, undefined, -2, 0, 1, undefined, 9, -10)).map(
-      (s) => s.name,
-    ),
-  ).toEqual(["p2", "p4", "p0", "p3", "p7", "p6", "p1", "p5"]);
+    byMagnitude(of(0.5, undefined, -2, 0, 1, undefined)).map((s) => s.name),
+  ).toEqual(["p2", "p4", "p0", "p3", "p1", "p5"]);
 });
 
 describe("what is listed", () => {

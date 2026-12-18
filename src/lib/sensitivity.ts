@@ -16,29 +16,30 @@ import type { Job } from "./analysisRunner";
 const TOLERANCE = 1e-8;
 
 /**
- * One sensitivity: ∂ln y/∂ln p if `scaled`, else (y below the solver's
- * tolerance, {@link scaledSensitivity}) the unscaled ∂y/∂ln p = (∂y/∂p) p;
- * `value` is `undefined` where it isn't defined.
+ * One sensitivity, {@link scaledSensitivity}: ∂ln y/∂ln p, or the unscaled
+ * ∂y/∂ln p if {@link Sensitivities} isn't `scaled`; `undefined` where it
+ * isn't defined.
  */
-export type ScaledSensitivity = { value: number | undefined; scaled: boolean };
-export type Sensitivity = { name: string } & ScaledSensitivity;
+export type Sensitivity = { name: string; value: number | undefined };
 
-/** The tolerances the run used, and the output's max |y| over the run's rows. */
+/** The tolerances the run used, and the output's max |finite y| over the run's rows. */
 export type OutputTolerance = { atol: number; rtol: number; scale: number };
 
-/** Both groups by descending magnitude, the unscaled ones after, the undefined ones last. */
+/** Both groups by descending magnitude, the undefined ones last. */
 export type Sensitivities = {
   /** The output's value y at the entry's time. */
   y: number;
-  /** False: |y| is below the solver's tolerance, the values are unscaled. */
+  /** False: |y| is below the solver's tolerance, every value is unscaled. */
   scaled: boolean;
   parameters: Sensitivity[];
   initialValues: Sensitivity[];
 };
 
 /**
- * Whether y is above solver noise: |y| > max(atol, rtol scale). Known limit:
- * atol is in the output's units, so the threshold is too.
+ * Whether y is above solver noise: |y| > max(atol, rtol scale). Known limits:
+ * atol is in the output's units, so the threshold is too; and `scale` only
+ * sees the recorded rows (start and the entry's time), not a peak in between,
+ * so rtol scale can be too small.
  */
 export function resolved(y: number, { atol, rtol, scale }: OutputTolerance) {
   return Math.abs(y) > Math.max(atol, rtol * scale);
@@ -54,22 +55,17 @@ export function scaledSensitivity(
   p: number,
   y: number,
   tolerance: OutputTolerance,
-): ScaledSensitivity {
-  const scaled = resolved(y, tolerance);
-  if (p === 0) return { value: undefined, scaled };
-  const value = scaled ? (gradient * p) / y : gradient * p;
-  return { value: Number.isFinite(value) ? value : undefined, scaled };
+): number | undefined {
+  if (p === 0) return undefined;
+  const value = resolved(y, tolerance) ? (gradient * p) / y : gradient * p;
+  return Number.isFinite(value) ? value : undefined;
 }
 
-/** By descending magnitude, the unscaled ones after, the undefined ones last (all stable). */
+/** By descending magnitude, the undefined ones last (both stable). */
 export function byMagnitude(sensitivities: Sensitivity[]): Sensitivity[] {
-  const rank = ({ value, scaled }: Sensitivity): [number, number] =>
-    value === undefined ? [0, 0] : [scaled ? 2 : 1, Math.abs(value)];
-  return sensitivities.toSorted((a, b) => {
-    const [ga, ma] = rank(a);
-    const [gb, mb] = rank(b);
-    return gb - ga || mb - ma;
-  });
+  const rank = ({ value }: Sensitivity) =>
+    value === undefined ? -1 : Math.abs(value);
+  return sensitivities.toSorted((a, b) => rank(b) - rank(a));
 }
 
 /**
@@ -155,7 +151,9 @@ export function sensitivityJob(
       const tolerance = {
         atol: TOLERANCE,
         rtol: TOLERANCE,
-        scale: Math.max(...ys.map(Math.abs)),
+        // a non-finite row (e.g. a derived output's 0/0 at the start) would
+        // poison the threshold
+        scale: Math.max(...ys.filter(Number.isFinite).map(Math.abs)),
       };
       const sensitivities = (inputs: Map<string, number>) => {
         const names = [...inputs.keys()];
@@ -163,7 +161,12 @@ export function sensitivityJob(
         return byMagnitude(
           names.map((name, i) => ({
             name,
-            ...scaledSensitivity(slopes[i], inputs.get(name)!, y, tolerance),
+            value: scaledSensitivity(
+              slopes[i],
+              inputs.get(name)!,
+              y,
+              tolerance,
+            ),
           })),
         );
       };
