@@ -130,41 +130,85 @@ describe("against finite differences", () => {
   );
 });
 
-describe("undefined sensitivities", () => {
-  it("at y = 0 or p = 0, or without a finite gradient", () => {
-    expect(scaledSensitivity(2, 3, 4)).toBe(1.5);
-    expect(scaledSensitivity(0, 3, 4)).toBe(0);
-    expect(scaledSensitivity(2, 3, 0)).toBeUndefined();
-    expect(scaledSensitivity(2, 0, 4)).toBeUndefined();
-    expect(scaledSensitivity(Infinity, 3, 4)).toBeUndefined();
+describe("undefined and unscaled sensitivities", () => {
+  const tol = { atol: 1e-8, rtol: 1e-6, scale: 1e-3 };
+
+  it("at p = 0, or without a finite gradient", () => {
+    expect(scaledSensitivity(2, 3, 4, tol)).toEqual({
+      value: 1.5,
+      scaled: true,
+    });
+    expect(scaledSensitivity(0, 3, 4, tol)).toEqual({ value: 0, scaled: true });
+    expect(scaledSensitivity(2, 0, 4, tol)).toEqual({
+      value: undefined,
+      scaled: true,
+    });
+    expect(scaledSensitivity(Infinity, 3, 4, tol)).toEqual({
+      value: undefined,
+      scaled: true,
+    });
   });
 
-  it("of a run: a zero parameter alone, every entry of a zero output", async () => {
+  it("unscaled where y is below the solver's tolerance", () => {
+    // max(atol, rtol scale) = max(1e-8, 1e-9) = 1e-8
+    expect(scaledSensitivity(2, 3, 0, tol)).toEqual({
+      value: 6,
+      scaled: false,
+    });
+    expect(scaledSensitivity(2, 3, -1e-14, tol)).toEqual({
+      value: 6,
+      scaled: false,
+    });
+    // 1e-6 > 1e-8: well resolved
+    expect(scaledSensitivity(2, 3, 1e-6, tol)).toEqual({
+      value: 6e6,
+      scaled: true,
+    });
+    // rtol scale wins over atol: 1e-6 * 1e3 = 1e-3 >= 1e-6
+    expect(scaledSensitivity(2, 3, 1e-6, { ...tol, scale: 1e3 }).scaled).toBe(
+      false,
+    );
+  });
+
+  it("of a run: a zero parameter alone, every entry of a zero output unscaled", async () => {
     const model = lotkaVolterra();
     model.updateParameter("Delta", { value: 0 });
     const some = await run(entry({}), model);
-    expect(some.parameters.at(-1)).toEqual({ name: "Delta", value: undefined });
+    expect(some.scaled).toBe(true);
+    expect(some.parameters.at(-1)).toEqual({
+      name: "Delta",
+      value: undefined,
+      scaled: true,
+    });
     expect(
-      [...some.parameters.slice(0, -1), ...some.initialValues].every((s) =>
-        Number.isFinite(s.value),
+      [...some.parameters.slice(0, -1), ...some.initialValues].every(
+        (s) => s.scaled && Number.isFinite(s.value),
       ),
     ).toBe(true);
 
     model.updateVariable("Prey", { value: 0 });
     const none = await run(entry({}), model);
     expect(none.y).toBe(0);
+    expect(none.scaled).toBe(false);
+    // Delta and Prey's initial value are 0: undefined, the rest unscaled
+    const undefinedOnes = [none.parameters, none.initialValues].map((group) =>
+      group.filter((s) => s.value === undefined).map((s) => s.name),
+    );
+    expect(undefinedOnes).toEqual([["Delta"], ["Prey"]]);
     expect(
-      [...none.parameters, ...none.initialValues].map((s) => s.value),
-    ).toEqual(Array(6).fill(undefined));
+      [...none.parameters, ...none.initialValues].every((s) => !s.scaled),
+    ).toBe(true);
   });
 });
 
-it("sorts by magnitude, the undefined ones last", () => {
+it("sorts by magnitude, the unscaled ones after, the undefined ones last", () => {
   const of = (...values: (number | undefined)[]) =>
-    values.map((value, i) => ({ name: `p${i}`, value }));
+    values.map((value, i) => ({ name: `p${i}`, value, scaled: i < 6 }));
   expect(
-    byMagnitude(of(0.5, undefined, -2, 0, 1, undefined)).map((s) => s.name),
-  ).toEqual(["p2", "p4", "p0", "p3", "p1", "p5"]);
+    byMagnitude(of(0.5, undefined, -2, 0, 1, undefined, 9, -10)).map(
+      (s) => s.name,
+    ),
+  ).toEqual(["p2", "p4", "p0", "p3", "p7", "p6", "p1", "p5"]);
 });
 
 describe("what is listed", () => {

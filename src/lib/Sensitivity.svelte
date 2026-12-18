@@ -1,7 +1,7 @@
 <!--
  @component
- Scaled sensitivities ∂ln y/∂ln p of one output at one time, as two ranked
- tables (parameters, initial values) with a bar from zero per row: left and
+ Scaled sensitivities ∂ln y/∂ln p of one output at one time (the unscaled
+ ∂y/∂ln p if y is below the solver's tolerance), as two ranked tables (parameters, initial values) with a bar from zero per row: left and
  "−" is negative, right and "+" positive. All bars share one scale. Re-runs
  when its entry or the model version changes.
 -->
@@ -104,8 +104,8 @@
     <p class="note">
       Scaled sensitivities ∂ln y / ∂ln p of y = {label(shown.output)} at t = {shown.time},
       where y = {Number(shown.y.toPrecision(4))}
-      {#if shown.y === 0}
-        <br />They are undefined because y = 0.
+      {#if !shown.scaled}
+        <br />y is below solver tolerance, so these are the unscaled ∂y / ∂ln p.
       {/if}
     </p>
     <div
@@ -137,12 +137,12 @@
                     scope="col"
                     class="value"
                   >
-                    ∂ln y / ∂ln p
+                    {shown.scaled ? "∂ln y / ∂ln p" : "∂y / ∂ln p"}
                   </th>
                 </tr>
               </thead>
               <tbody>
-                {#each group.rows as { name, value } (name)}
+                {#each group.rows as { name, value, scaled } (name)}
                   <tr>
                     <th
                       scope="row"
@@ -162,8 +162,13 @@
                     <td class="value">
                       {#if value === undefined}
                         <span class="undefined">undefined</span>
+                      {:else if scaled}
+                        {format(value)}
                       {:else}
                         {format(value)}
+                        <span class="unscaled">
+                          below solver tolerance (unscaled)
+                        </span>
                       {/if}
                     </td>
                   </tr>
@@ -259,9 +264,16 @@
     white-space: nowrap;
   }
 
-  .undefined {
+  .undefined,
+  .unscaled {
     color: var(--color-text-muted);
     font-style: italic;
+  }
+
+  .unscaled {
+    display: block;
+    font-size: var(--text-caption);
+    white-space: normal;
   }
 
   /* The zero line runs down the middle of every row */

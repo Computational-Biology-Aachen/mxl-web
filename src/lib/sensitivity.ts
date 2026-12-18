@@ -15,33 +15,61 @@ import type { Job } from "./analysisRunner";
 /** `runValidation`'s default tolerances (rtol = atol), which the other analyses run at. */
 const TOLERANCE = 1e-8;
 
-/** One scaled sensitivity; `undefined` where ∂ln y/∂ln p isn't defined. */
-export type Sensitivity = { name: string; value: number | undefined };
+/**
+ * One sensitivity: ∂ln y/∂ln p if `scaled`, else (y below the solver's
+ * tolerance, {@link scaledSensitivity}) the unscaled ∂y/∂ln p = (∂y/∂p) p;
+ * `value` is `undefined` where it isn't defined.
+ */
+export type ScaledSensitivity = { value: number | undefined; scaled: boolean };
+export type Sensitivity = { name: string } & ScaledSensitivity;
 
-/** Both groups by descending magnitude, the undefined ones last. */
+/** The tolerances the run used, and the output's max |y| over the run's rows. */
+export type OutputTolerance = { atol: number; rtol: number; scale: number };
+
+/** Both groups by descending magnitude, the unscaled ones after, the undefined ones last. */
 export type Sensitivities = {
   /** The output's value y at the entry's time. */
   y: number;
+  /** False: |y| is below the solver's tolerance, the values are unscaled. */
+  scaled: boolean;
   parameters: Sensitivity[];
   initialValues: Sensitivity[];
 };
 
-/** ∂ln y/∂ln p = (∂y/∂p) p / y, undefined at y = 0 or p = 0. */
+/**
+ * Whether y is above solver noise: |y| > max(atol, rtol scale). Known limit:
+ * atol is in the output's units, so the threshold is too.
+ */
+export function resolved(y: number, { atol, rtol, scale }: OutputTolerance) {
+  return Math.abs(y) > Math.max(atol, rtol * scale);
+}
+
+/**
+ * ∂ln y/∂ln p = (∂y/∂p) p / y; undefined at p = 0. An output that isn't
+ * {@link resolved} (y = 0 included) gets the unscaled (∂y/∂p) p instead:
+ * dividing by solver noise would blow the value up.
+ */
 export function scaledSensitivity(
   gradient: number,
   p: number,
   y: number,
-): number | undefined {
-  if (y === 0 || p === 0) return undefined;
-  const value = (gradient * p) / y;
-  return Number.isFinite(value) ? value : undefined;
+  tolerance: OutputTolerance,
+): ScaledSensitivity {
+  const scaled = resolved(y, tolerance);
+  if (p === 0) return { value: undefined, scaled };
+  const value = scaled ? (gradient * p) / y : gradient * p;
+  return { value: Number.isFinite(value) ? value : undefined, scaled };
 }
 
-/** By descending magnitude, the undefined ones last (both stable). */
+/** By descending magnitude, the unscaled ones after, the undefined ones last (all stable). */
 export function byMagnitude(sensitivities: Sensitivity[]): Sensitivity[] {
-  const rank = ({ value }: Sensitivity) =>
-    value === undefined ? -1 : Math.abs(value);
-  return sensitivities.toSorted((a, b) => rank(b) - rank(a));
+  const rank = ({ value, scaled }: Sensitivity): [number, number] =>
+    value === undefined ? [0, 0] : [scaled ? 2 : 1, Math.abs(value)];
+  return sensitivities.toSorted((a, b) => {
+    const [ga, ma] = rank(a);
+    const [gb, mb] = rank(b);
+    return gb - ga || mb - ma;
+  });
 }
 
 /**
@@ -103,30 +131,47 @@ export function sensitivityJob(
         scenarioOf: tree.order.map((piece) => piece.node.id),
         cotangents: { run: { time: [time], values: { [output]: [1] } } },
       });
-      // the last row is the state at `time` (the run also records its start)
+      // the output per row; the last row is the state at `time` (the run
+      // also records its start)
       const { varNames, parNames, derivedNames, derived } =
         tree.order[0].structure;
-      const x = result.x.slice(-varNames.length);
-      const p = result.p.slice(-parNames.length);
-      const row = [...x, ...derived(time, x, p)];
-      const y = row[[...varNames, ...derivedNames].indexOf(output)];
+      const column = [...varNames, ...derivedNames].indexOf(output);
+      const ys = result.tLocal.map((t, r) => {
+        const x = result.x.slice(
+          r * varNames.length,
+          (r + 1) * varNames.length,
+        );
+        const p = result.p.slice(
+          r * parNames.length,
+          (r + 1) * parNames.length,
+        );
+        return [...x, ...derived(t, x, p)][column];
+      });
+      const y = ys.at(-1)!;
       if (!Number.isFinite(y)) {
         throw new Error(`"${output}" is ${y} at t = ${time}`);
       }
-      const scaled = (inputs: Map<string, number>) => {
+      // the accuracy asked for: RADAU5's are only rescaled to give it
+      const tolerance = {
+        atol: TOLERANCE,
+        rtol: TOLERANCE,
+        scale: Math.max(...ys.map(Math.abs)),
+      };
+      const sensitivities = (inputs: Map<string, number>) => {
         const names = [...inputs.keys()];
         const slopes = adjointGradient(tree, gradient, names);
         return byMagnitude(
           names.map((name, i) => ({
             name,
-            value: scaledSensitivity(slopes[i], inputs.get(name)!, y),
+            ...scaledSensitivity(slopes[i], inputs.get(name)!, y, tolerance),
           })),
         );
       };
       return {
         y,
-        parameters: scaled(parameters),
-        initialValues: scaled(initialValues),
+        scaled: resolved(y, tolerance),
+        parameters: sensitivities(parameters),
+        initialValues: sensitivities(initialValues),
       };
     },
   };
