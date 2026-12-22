@@ -11,7 +11,9 @@ import type {
   SteadyStateModelBuilder,
 } from "@computational-biology-aachen/mxlweb-core";
 import {
+  runCache,
   runValidation,
+  type RunCache,
   type Executor,
   type Scan,
   type Simulation,
@@ -323,7 +325,7 @@ export function run(
   spec: Validation,
   model: ModelBuilderBase,
   executor: Executor,
-  options: { method?: Method; concurrency?: number } = {},
+  options: { method?: Method; concurrency?: number; cache?: RunCache } = {},
 ): Promise<ValidationResult> {
   return runValidation(spec, model as ValidationModel, executor, options);
 }
@@ -379,12 +381,14 @@ export function parameterScanJob(
     values: names.map(() => NaN),
     status: "failed",
   });
+  // the batches compile the snapshot once
+  const cache = runCache();
   const job = batchedJob(values, SCAN_BATCH, async (batch, _start, ctx) => {
     const result = await run(
       parameterScanSpec(entry, batch),
       snapshot,
       ctx.executor,
-      { method: entry.method, concurrency: ctx.concurrency },
+      { method: entry.method, concurrency: ctx.concurrency, cache },
     );
     return batch.map((_, i): ScanPoint => {
       const frame = frameOf(result, scanPoint(i), names);
@@ -420,6 +424,8 @@ export function outcomeHeatmapJob(
   outputs: string[],
 ) {
   const snapshot = model.clone();
+  // the batches compile the snapshot once
+  const cache = runCache();
   return batchedJob(
     heatmapPoints(entry),
     SCAN_BATCH,
@@ -428,7 +434,7 @@ export function outcomeHeatmapJob(
         outcomeHeatmapSpec(entry, batch),
         snapshot,
         ctx.executor,
-        { method: entry.method, concurrency: ctx.concurrency },
+        { method: entry.method, concurrency: ctx.concurrency, cache },
       );
       return batch.map((_, i) => {
         const frame = frameOf(result, scanPoint(i), outputs);

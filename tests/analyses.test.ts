@@ -1,5 +1,5 @@
 import type { Executor } from "@computational-biology-aachen/mxlweb-core/analysis";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import {
   heatmapPoints,
   outcomeHeatmapJob,
@@ -87,6 +87,21 @@ describe("parameter scan", () => {
     );
     await runJob(job, executor, ({ start }) => starts.push(start));
     expect(starts).toEqual([0, 16]);
+  });
+
+  it("compiles the model once over its batches", async () => {
+    const model = lotkaVolterra();
+    const { job } = parameterScanJob(
+      { ...scan, parameter: "Alpha", min: 0.1, max: 0.5, steps: 20, tEnd: 1 },
+      model,
+    );
+    const wat = vi.spyOn(Object.getPrototypeOf(model), "buildWat");
+    try {
+      await runJob(job, executor);
+      expect(wat).toHaveBeenCalledTimes(1);
+    } finally {
+      wat.mockRestore();
+    }
   });
 
   it("rejects an unknown parameter", () => {
