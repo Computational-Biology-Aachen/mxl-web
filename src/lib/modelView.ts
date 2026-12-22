@@ -2,6 +2,7 @@ import {
   buildNNBlock,
   isNNBlockOwnedWeightName,
   KineticModelBuilder,
+  type ModelEvent,
   type NNBlockConfig,
   OdeModelBuilder,
   SteadyStateModelBuilder,
@@ -56,6 +57,9 @@ export type Reaction = {
 // own "list entry needs its own id, the builder-side type doesn't" shape.
 export type NNBlock = NNBlockConfig & { id: string };
 
+// Read-only in the editors: carried through so that a rebuild keeps it.
+export type EventEntry = ModelEvent & { id: string };
+
 // A variable in a direct-ODE model carries its own dx/dt expression.
 export type OdeVariable = Variable & {
   differential: Base;
@@ -69,6 +73,7 @@ export type AssView = Array<Assign>;
 export type RxnView = Array<Reaction>;
 export type OdeVarView = Array<OdeVariable>;
 export type NNBlockView = Array<NNBlock>;
+export type EventView = Array<EventEntry>;
 
 export function idToTex(
   variables: Iterable<Variable>,
@@ -187,6 +192,7 @@ export class ModelView {
   nnBlocks: NNBlockView = [];
   nnWeights: Map<string, number> = new Map();
   readouts: AssView = [];
+  events: EventView = [];
 
   constructor(
     parameters: ParView = [],
@@ -196,6 +202,7 @@ export class ModelView {
     nnBlocks: NNBlockView = [],
     nnWeights: Map<string, number> = new Map(),
     readouts: AssView = [],
+    events: EventView = [],
   ) {
     this.parameters = parameters;
     this.variables = variables;
@@ -204,6 +211,7 @@ export class ModelView {
     this.nnBlocks = nnBlocks;
     this.nnWeights = nnWeights;
     this.readouts = readouts;
+    this.events = events;
   }
 
   toBuilder(): KineticModelBuilder {
@@ -271,6 +279,7 @@ export class ModelView {
         texName: el.texName,
       }),
     );
+    this.events.forEach(({ id, ...event }) => builder.addEvent(id, event));
     return builder;
   }
 }
@@ -283,6 +292,7 @@ export class OdeModelView {
   nnBlocks: NNBlockView = [];
   nnWeights: Map<string, number> = new Map();
   readouts: AssView = [];
+  events: EventView = [];
 
   constructor(
     parameters: ParView = [],
@@ -291,6 +301,7 @@ export class OdeModelView {
     nnBlocks: NNBlockView = [],
     nnWeights: Map<string, number> = new Map(),
     readouts: AssView = [],
+    events: EventView = [],
   ) {
     this.parameters = parameters;
     this.variables = variables;
@@ -298,6 +309,7 @@ export class OdeModelView {
     this.nnBlocks = nnBlocks;
     this.nnWeights = nnWeights;
     this.readouts = readouts;
+    this.events = events;
   }
 
   toBuilder(): OdeModelBuilder {
@@ -356,6 +368,7 @@ export class OdeModelView {
         texName: el.texName,
       }),
     );
+    this.events.forEach(({ id, ...event }) => builder.addEvent(id, event));
     return builder;
   }
 }

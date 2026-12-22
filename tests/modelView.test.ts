@@ -18,9 +18,14 @@ import {
   additiveMechanism,
   softplusActivation,
   OdeModelBuilder,
+  type ModelEvent,
   type NNBlockConfig,
 } from "@computational-biology-aachen/mxlweb-core";
-import { Num } from "@computational-biology-aachen/mxlweb-core/mathml";
+import {
+  Minus,
+  Name,
+  Num,
+} from "@computational-biology-aachen/mxlweb-core/mathml";
 import { describe, expect, it } from "vitest";
 import {
   ModelView,
@@ -301,5 +306,50 @@ describe("ModelView/OdeModelView.toBuilder round-trip readouts", () => {
 
     expect(rebuilt.readouts.get("ro")?.displayName).toBe("my readout");
     expect(rebuilt.assignments.has("ro")).toBe(false);
+  });
+});
+
+describe("events survive an edit", () => {
+  const event: ModelEvent = {
+    trigger: new Minus([new Name("time"), new Num(2)]),
+    direction: "rising",
+    assignments: { x: new Num(5) },
+  };
+  const viewEvents = (builder: KineticModelBuilder | OdeModelBuilder) =>
+    [...builder.events].map(([id, ev]) => ({ ...ev, id }));
+
+  it("in a kinetic model", () => {
+    const before = new KineticModelBuilder()
+      .addVariable("x", { value: 1 })
+      .addEvent("dose", event);
+    const after = new ModelView(
+      [],
+      [{ id: "x", value: 3, texName: "x" }],
+      [],
+      [],
+      [],
+      new Map(),
+      [],
+      viewEvents(before),
+    ).toBuilder();
+    expect(after.resolveInitialValues()).toEqual([3]);
+    expect(after.buildWatEvents()).toEqual(before.buildWatEvents());
+  });
+
+  it("in an ODE model", () => {
+    const before = new OdeModelBuilder()
+      .addVariable("x", { value: 1 })
+      .setDifferential("x", new Num(0))
+      .addEvent("dose", event);
+    const after = new OdeModelView(
+      [],
+      [{ id: "x", value: 3, texName: "x", differential: new Num(0) }],
+      [],
+      [],
+      new Map(),
+      [],
+      viewEvents(before),
+    ).toBuilder();
+    expect(after.buildWatEvents()).toEqual(before.buildWatEvents());
   });
 });

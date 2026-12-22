@@ -1,6 +1,7 @@
 <script lang="ts">
   import { closeContainer } from "#lib/closeContainer.js";
   import TableAssignments from "#lib/TableAssignment.svelte";
+  import TableEvents from "#lib/TableEvents.svelte";
   import TableNNBlocks from "#lib/TableNNBlocks.svelte";
   import TableParameters from "#lib/TableParameters.svelte";
   import TableReactions from "#lib/TableReactions.svelte";
@@ -121,6 +122,13 @@
       .toArray(),
   );
 
+  let events = $derived(
+    parent.events
+      .entries()
+      .map(([id, event]) => ({ ...event, id }))
+      .toArray(),
+  );
+
   let modelView = $derived(
     new ModelView(
       parameters,
@@ -130,10 +138,13 @@
       nnBlocks,
       nnWeights,
       readouts,
+      events,
     ),
   );
   let builder = $derived(modelView.toBuilder());
-  let latex = $derived(builder.buildTex());
+  let latex = $derived(
+    [builder.buildTex(), builder.buildTexEvents()].filter(Boolean).join("\n"),
+  );
   let tabs = [
     {
       name: "Variables",
@@ -166,6 +177,9 @@
       icon: "visibility",
     },
   ];
+
+  const eventsTab = { name: "Events", icon: "bolt" };
+  let allTabs = $derived(events.length > 0 ? [...tabs, eventsTab] : tabs);
 
   let activeTab = $state(tabs[0].name);
   let cur = $derived(tabs.find((t) => t.name === activeTab) ?? tabs[0]);
@@ -200,25 +214,31 @@
     <div class="actions">
       <Button
         variant="secondary"
-        onclick={() => tour?.start()}>Tutorial</Button
+        onclick={() => tour?.start()}
       >
+        Tutorial
+      </Button>
       <Button
         variant="secondary"
-        onclick={() => closeContainer(popovertarget)}>Close</Button
+        onclick={() => closeContainer(popovertarget)}
       >
+        Close
+      </Button>
       <span data-tour="save">
         <Button
           onclick={() => {
             onSave(modelView.toBuilder());
             closeContainer(popovertarget);
-          }}>Save</Button
+          }}
         >
+          Save
+        </Button>
       </span>
     </div>
   </Row>
 
   <Tabs
-    tabs={tabs.map((t) => ({ key: t.name, label: t.name, icon: t.icon }))}
+    tabs={allTabs.map((t) => ({ key: t.name, label: t.name, icon: t.icon }))}
     label="Model components"
     bind:activeKey={activeTab}
     data-tour="tabs"
@@ -228,14 +248,18 @@
         class="card"
         data-tour="table"
       >
-        <cur.comp
-          bind:variables={variables}
-          bind:parameters={parameters}
-          bind:assignments={assignments}
-          bind:reactions={reactions}
-          bind:nnBlocks={nnBlocks}
-          bind:readouts={readouts}
-        />
+        {#if activeTab === eventsTab.name}
+          <TableEvents events={builder.eventTex()} />
+        {:else}
+          <cur.comp
+            bind:variables={variables}
+            bind:parameters={parameters}
+            bind:assignments={assignments}
+            bind:reactions={reactions}
+            bind:nnBlocks={nnBlocks}
+            bind:readouts={readouts}
+          />
+        {/if}
       </div>
     {/snippet}
   </Tabs>

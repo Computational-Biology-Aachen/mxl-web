@@ -73,6 +73,7 @@ function makeWasmBackend(method: string, label: string): Backend {
         model.buildJsDerived(derivedSelection);
       return {
         rhsWat: model.buildWat(),
+        events: model.buildWatEvents(),
         allDerivedFn: allDerived,
         selectDerivedFn: selectDerived,
         // getAllAddressableNames()/resolveAllAddressableValues(), not

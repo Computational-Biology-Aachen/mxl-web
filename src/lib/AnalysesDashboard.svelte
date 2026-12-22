@@ -484,6 +484,16 @@
         display
       />
     </div>
+    {#if model.events.size > 0}
+      <h4>Events</h4>
+      <div class="centered">
+        <Math
+          tex={model.buildTexEvents()}
+          fontSize="0.9rem"
+          display
+        />
+      </div>
+    {/if}
   </Accordion>
 
   {#if parSliders.length > 0}
