@@ -120,6 +120,8 @@ export function sensitivityJob(
           modelFor: () => snapshot.clone(),
           solver: { method, rtol, atol },
           derived: [output],
+          // θ: what the sensitivities are taken over, not the NN weights
+          wrt: [...parameters.keys(), ...initialValues.keys()],
         },
       );
       const { result, gradient } = await pool.runAdjoint(tree.req, {
